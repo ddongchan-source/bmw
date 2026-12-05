@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XREAL M · AR 글라스 화면 구성 프로토</title>
+<style>
+  :root{--bg:#0B0B0D;--signal:#81C4FF;--brand:#16588E;--alert:#E7222E}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#050506;color:#EDEDEB;font-family:'Noto Sans KR',Inter,system-ui,sans-serif;overflow:hidden}
+  #wrap{display:flex;height:100%;align-items:center;justify-content:center;gap:28px;padding:24px}
+  #stage{position:relative;flex:1;max-width:calc((100vh - 48px) * 16 / 9);aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;cursor:none}
+  #stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+  #glassOv{position:absolute;inset:0;pointer-events:none;background:url(assets/glasses_overlay.png) center/100% 100% no-repeat;opacity:.92}
+  #vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 48%,transparent 62%,rgba(0,0,0,.35) 100%)}
+  #side{flex:none;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .phone{width:300px;height:650px;border-radius:44px;background:#111;box-shadow:0 0 0 2px #333,0 30px 60px rgba(0,0,0,.5);padding:9px;position:relative}
+  .phone .scr{width:282px;height:632px;border-radius:36px;overflow:hidden;position:relative;background:#EDEDEB}
+  .phone iframe{width:393px;height:852px;border:0;transform:scale(.7176);transform-origin:0 0;position:absolute;left:0;top:0}
+  .cap{font:500 12px Inter,sans-serif;letter-spacing:.12em;color:#8A8D91;text-transform:uppercase;text-align:center}
+  .cap b{display:block;font:500 15px 'Noto Sans KR',sans-serif;letter-spacing:0;color:#EDEDEB;text-transform:none;margin-top:4px}
+  #start{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(5,5,6,.72);backdrop-filter:blur(6px);cursor:default}
+  #start button{height:54px;padding:0 30px;border-radius:999px;background:#EDEDEB;color:#0B0B0D;font:600 15px 'Noto Sans KR',sans-serif;border:0;cursor:pointer}
+  #start p{font-size:13px;color:#B9BBBE}
+  #hint{position:absolute;left:16px;bottom:14px;z-index:6;font:500 11px Inter,sans-serif;letter-spacing:.1em;color:rgba(255,255,255,.55);pointer-events:none}
+  #toggleApp{position:fixed;right:14px;top:12px;z-index:30;height:32px;padding:0 14px;border-radius:999px;border:1px solid #333;background:#111;color:#B9BBBE;font:500 12px 'Noto Sans KR',sans-serif;cursor:pointer}
+  body.noapp #side{display:none}
+  #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:500 12px Inter,sans-serif;letter-spacing:.14em;color:#8A8D91;z-index:5}
+</style>
+</head>
+<body>
+<button id="toggleApp">앱 숨기기</button>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="mainCv"></canvas>
+    <div id="glassOv"></div>
+    <div id="vign"></div>
+    <div id="load">LOADING</div>
+    <div id="hint">MOVE POINTER · LOOK AROUND</div>
+    <div id="start"><button id="go">AR 글라스 시점 시작</button><p>배기음이 함께 재생됩니다 · 마우스로 고개를 돌려보세요</p></div>
+  </div>
+  <div id="side">
+    <div class="cap">XREAL M App<b>화면 구성 · 서킷</b></div>
+    <div class="phone"><div class="scr"><iframe id="app" title="XREAL M 앱 화면 구성"></iframe></div></div>
+    <div class="cap" style="max-width:300px">앱에서 UI를 켜고 끄면<b>글라스 화면에 바로 반영됩니다</b></div>
+  </div>
+</div>
+<video id="bg" src="assets/drive.mp4" muted loop playsinline crossorigin="anonymous" preload="auto" style="display:none"></video>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {LiveHud, fmtLap} from './hud.js';
+
+/* ============================================================
+   CONFIG
+   ============================================================ */
+const APP_URL = '../index.html?rec=1&s=E';   // 같은 사이트의 앱 프로토 (화면 구성)
+const Q = new URLSearchParams(location.search);
+const VIDEO = {hfov: 100, cut: 5.375, dur: 10.0};          // 배경 영상 화각 · 중간 컷 · 길이
+const VFOV_VIDEO = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(VIDEO.hfov / 2)) * 9 / 16);
+const EYE_H = 1.02;                 // 눈높이 (m) — 영상 카메라 높이와 동일하게
+const SPEED = 4.3;                  // 영상에서 측정한 노면 흐름 속도 (m/s, 눈높이 기준 환산)
+const CAR_SCALE = 0.753;            // 모델 길이 6.36 → 실제 M4 4.79 m
+const YAW_MAX = 26, PITCH_MAX = 8;  // 고개 회전 범위 (°)
+const BASE = {w: 1672, h: 941, f: 836};
+const HUD_PITCH = 5;                // 기존 디자인 시점은 약 5° 내려다봄 → 기본 시선도 동일하게   // 기존 운전자 뷰 이미지 (UI 레이어 기준)
+const UI_BOX = {A_dial:[694,408,1039,601],A_shift:[699,482,1040,580],B:[7,101,378,206],C:[12,214,399,419],D:[1353,57,1629,209],Dp:[1342,197,1626,258],E:[563,51,1128,130],GH:[0,619,296,659]};
+
+/* ============================================================
+   RENDERER · SCENE · CAMERA
+   ============================================================ */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('mainCv'), antialias: true, preserveDrawingBuffer: !!Q.get('shot')});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+
+const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.02, 2000);
+const head = new THREE.Object3D(); head.add(camera); scene.add(head);   // 눈 위치 = 원점
+
+// sunset light (front-left)
+scene.add(new THREE.HemisphereLight(0xffe2c4, 0x1a1410, 0.9));
+const sun = new THREE.DirectionalLight(0xffc48a, 2.2); sun.position.set(-6, 4, -12); scene.add(sun);
+
+/* ---------- background: rectilinear video re-projected per pixel (exact for head rotation) ---------- */
+const video = document.getElementById('bg');
+const vtex = new THREE.VideoTexture(video); vtex.colorSpace = THREE.SRGBColorSpace;
+const bgMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, depthTest: false,
+  uniforms: {map: {value: vtex}, tH: {value: Math.tan(THREE.MathUtils.degToRad(VIDEO.hfov / 2))}, tV: {value: Math.tan(VFOV_VIDEO / 2)}},
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);} `,
+  fragmentShader: `
+    uniform sampler2D map; uniform float tH, tV; varying vec3 vDir;
+    vec3 samp(vec2 uv){ return texture2D(map, clamp(uv, vec2(0.002), vec2(0.998))).rgb; }
+    void main(){
+      vec3 d = normalize(vDir);
+      float fz = max(-d.z, 0.05);                       // 카메라 앞쪽
+      vec2 uv = vec2(0.5 + (d.x / fz) / (2.0 * tH), 0.5 + (d.y / fz) / (2.0 * tV));
+      vec2 o = max(abs(uv - 0.5) - 0.5, 0.0);           // 영상 바깥(측면 창 쪽)은 가장자리를 번지게 이어 붙임
+      float out_ = clamp(length(o) * 3.0, 0.0, 1.0);
+      vec3 c = samp(uv);
+      if (out_ > 0.0){
+        vec2 e = clamp(uv, 0.0, 1.0); vec3 s = vec3(0.0);
+        for (int i = -3; i <= 3; i++){ s += samp(e + vec2(0.0, float(i) * 0.02)); }
+        c = mix(c, s / 7.0, out_) * (1.0 - 0.35 * out_);
+      }
+      gl_FragColor = vec4(c * 1.12, 1.0);
+      #include <colorspace_fragment>
+    }`
+});
+const bgSphere = new THREE.Mesh(new THREE.SphereGeometry(900, 64, 32), bgMat);
+bgSphere.renderOrder = -10; bgSphere.frustumCulled = false; scene.add(bgSphere);
+
+/* ---------- car rig (car moves with the eye; world objects slide past) ---------- */
+const carRig = new THREE.Group(); scene.add(carRig);
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const loadGLB = url => new Promise((res, rej) => loader.load(url, g => res(g.scene), undefined, rej));
+
+/* ============================================================
+   AR UI
+   ============================================================ */
+const hud = new LiveHud(UI_BOX);
+const TRACK = [[0.757, 0.046], [0.728, 0.053], [0.697, 0.053], [0.668, 0.059], [0.641, 0.074], [0.613, 0.086], [0.585, 0.099], [0.557, 0.112], [0.53, 0.129], [0.505, 0.151], [0.479, 0.171], [0.452, 0.191], [0.427, 0.212], [0.402, 0.238], [0.377, 0.263], [0.352, 0.289], [0.333, 0.33], [0.322, 0.378], [0.308, 0.423], [0.286, 0.454], [0.258, 0.467], [0.23, 0.477], [0.201, 0.487], [0.173, 0.496], [0.147, 0.517], [0.123, 0.543], [0.105, 0.585], [0.091, 0.63], [0.08, 0.678], [0.071, 0.727], [0.062, 0.775], [0.058, 0.828], [0.054, 0.882], [0.071, 0.925], [0.093, 0.961], [0.123, 0.967], [0.153, 0.967], [0.184, 0.967], [0.215, 0.967], [0.246, 0.967], [0.276, 0.967], [0.307, 0.967], [0.338, 0.967], [0.368, 0.967], [0.399, 0.967], [0.43, 0.967], [0.46, 0.967], [0.491, 0.967], [0.522, 0.967], [0.553, 0.967], [0.583, 0.967], [0.614, 0.967], [0.645, 0.967], [0.675, 0.967], [0.702, 0.956], [0.714, 0.91], [0.727, 0.864], [0.741, 0.819], [0.755, 0.774], [0.768, 0.728], [0.783, 0.683], [0.795, 0.636], [0.808, 0.59], [0.82, 0.544], [0.834, 0.499], [0.848, 0.453], [0.86, 0.406], [0.876, 0.363], [0.898, 0.324], [0.912, 0.278], [0.924, 0.232], [0.937, 0.186], [0.949, 0.139], [0.957, 0.089], [0.944, 0.05], [0.914, 0.046], [0.884, 0.046], [0.853, 0.046], [0.822, 0.046], [0.792, 0.046]];
+const UI = {};   // key -> {objs:[], target, cur}
+function uiGroup(key){ return UI[key] || (UI[key] = {objs: [], target: 1, cur: 1}); }
+
+// vehicle-anchored HUD planes — placed where they sat in the existing driver-view design
+function addHud(key, dist = 3.2){
+  const [x0, y0, x1, y1] = UI_BOX[key];
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const dir = new THREE.Vector3((cx - BASE.w / 2) / BASE.f * 0.74, -(cy - BASE.h / 2) / BASE.f * 0.92, -1).applyAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-HUD_PITCH));
+  const w = (x1 - x0) / BASE.f * dist, h = (y1 - y0) / BASE.f * dist;
+  const mat = new THREE.MeshBasicMaterial({map: hud.texture(key), transparent: true, depthTest: false, depthWrite: false, toneMapped: false});
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.copy(dir.multiplyScalar(dist)); m.lookAt(0, 0, 0);
+  m.renderOrder = 30; carRig.add(m);
+  uiGroup(key === 'A_shift' || key === 'A_dial' ? key : key).objs.push(m);
+  return m;
+}
+
+/* ---------- world-anchored F: racing line, braking board & marker, ghost ---------- */
+const GROUND = -EYE_H;
+const lineMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, toneMapped: false,
+  uniforms: {uOff: {value: 0}, uA: {value: 1}},
+  vertexShader: `varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vZ = -w.z; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `#define Q_DBG ${Q.get('dbg') ? 'true' : 'false'}
+    uniform float uOff, uA; varying vec2 vUv; varying float vZ;
+    void main(){
+      float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+      float near = smoothstep(5.0, 8.0, vZ), far = 1.0 - smoothstep(38.0, 66.0, vZ);
+      float chev = 0.55 + 0.45 * smoothstep(0.35, 0.5, fract((vZ + uOff) / 3.2 + abs(vUv.x - 0.5) * 0.9));
+      vec3 col = mix(vec3(0.09,0.35,0.56), vec3(0.51,0.77,1.0), chev);
+      gl_FragColor = Q_DBG ? vec4(1.0,0.0,0.0,1.0) : vec4(col * 1.25, edge * near * far * 0.9 * uA);
+    }`
+});
+const lineGeo = (() => {
+  const pts = []; for (let z = 2; z <= 70; z += 1) pts.push(new THREE.Vector3(0.55 + 0.35 * Math.sin(z / 18), GROUND + 0.02, -z));
+  const curve = new THREE.CatmullRomCurve3(pts); const N = 140, W = 1.35; const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++){ const p = curve.getPoint(i / N), t = curve.getTangent(i / N); const s = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(W / 2);
+    pos.push(p.x - s.x, p.y, p.z - s.z, p.x + s.x, p.y, p.z + s.z); uv.push(0, i / N, 1, i / N);
+    if (i < N){ const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+})();
+lineMat.side = THREE.DoubleSide;
+const raceLine = new THREE.Mesh(lineGeo, lineMat); raceLine.renderOrder = 5; scene.add(raceLine); uiGroup('F').objs.push(raceLine);
+
+// braking board (canvas texture in the existing AR style)
+const brakeCv = document.createElement('canvas'); brakeCv.width = 256; brakeCv.height = 320;
+const brakeTex = new THREE.CanvasTexture(brakeCv); brakeTex.colorSpace = THREE.SRGBColorSpace;
+let lastBrake = -1;
+function drawBrake(n){
+  if (n === lastBrake) return; lastBrake = n;
+  const c = brakeCv.getContext('2d'); c.clearRect(0, 0, 256, 320);
+  const g = c.createLinearGradient(0, 0, 0, 320); g.addColorStop(0, 'rgba(14,22,32,.78)'); g.addColorStop(1, 'rgba(14,22,32,.25)');
+  c.fillStyle = g; c.beginPath(); c.moveTo(18, 0); c.lineTo(256, 0); c.lineTo(256, 302); c.lineTo(238, 320); c.lineTo(0, 320); c.lineTo(0, 18); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(129,196,255,.9)'; c.lineWidth = 4; c.stroke();
+  [['#81C4FF', 20], ['#16588E', 62], ['#E7222E', 104]].forEach(([col, x]) => { c.fillStyle = col; c.fillRect(x, 22, 36, 7); });
+  c.fillStyle = '#EDEDEB'; c.font = '600 44px Inter, sans-serif'; c.fillText('BRAKE', 20, 92);
+  c.font = '700 120px Inter, sans-serif'; c.fillStyle = n <= 10 ? '#E7222E' : '#FFFFFF'; c.fillText(String(n), 18, 222);
+  c.font = '600 26px Inter, sans-serif'; c.fillStyle = 'rgba(237,237,235,.7)'; c.fillText('T7 · METERS', 22, 282);
+  brakeTex.needsUpdate = true;
+}
+drawBrake(40);
+const board = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.0), new THREE.MeshBasicMaterial({map: brakeTex, transparent: true, depthWrite: false, toneMapped: false}));
+board.renderOrder = 6; scene.add(board); uiGroup('F').objs.push(board);
+// braking marker across the lane (where to brake)
+const markMat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, toneMapped: false, uniforms: {uA: {value: 1}, uT: {value: 0}},
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);} `,
+  fragmentShader: `uniform float uA, uT; varying vec2 vUv; void main(){
+    float band = smoothstep(0.0,0.3,vUv.y)*smoothstep(1.0,0.7,vUv.y);
+    float stripes = step(0.5, fract(vUv.x * 9.0));
+    vec3 col = mix(vec3(0.91,0.13,0.18), vec3(1.0), stripes);
+    float pulse = 0.75 + 0.25 * sin(uT * 6.0);
+    float side = smoothstep(0.0,0.08,vUv.x)*smoothstep(1.0,0.92,vUv.x);
+    gl_FragColor = vec4(col, band * side * 0.75 * pulse * uA); }`});
+const marker = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.55), markMat); marker.rotation.x = -Math.PI / 2;
+marker.renderOrder = 6; scene.add(marker); uiGroup('F').objs.push(marker);
+
+// ghost (BMW model, weak blue tone)
+const ghost = new THREE.Group(); scene.add(ghost); uiGroup('F').objs.push(ghost);
+const ghostMat = new THREE.MeshPhysicalMaterial({color: 0x81C4FF, emissive: 0x2E6FB0, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.0,
+  transparent: true, opacity: 0.22, depthWrite: false, side: THREE.FrontSide});
+const tagCv = document.createElement('canvas'); tagCv.width = 300; tagCv.height = 84;
+(() => { const c = tagCv.getContext('2d'); c.fillStyle = 'rgba(11,11,13,.72)'; c.beginPath(); c.roundRect(2, 2, 296, 56, 10); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#fff'; c.font = '600 26px Inter, sans-serif'; c.fillText('MY BEST', 18, 40);
+  c.fillStyle = '#81C4FF'; c.fillText('−0.32', 182, 40); c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(148, 58, 2, 24); })();
+const tagTex = new THREE.CanvasTexture(tagCv); tagTex.colorSpace = THREE.SRGBColorSpace;
+const tag = new THREE.Sprite(new THREE.SpriteMaterial({map: tagTex, transparent: true, depthWrite: false, toneMapped: false}));
+tag.scale.set(1.7, 0.476, 1); tag.position.set(0, GROUND + 1.95, 0); tag.renderOrder = 8; ghost.add(tag);
+
+/* ============================================================
+   LOAD MODELS
+   ============================================================ */
+function prepCar(m, isGhost){
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3());
+    if (s.y > 2.5) { o.visible = false; return; }          // 모델에 섞인 대형 보조 메쉬 제외
+    if (isGhost){ o.material = ghostMat; o.renderOrder = 7; }
+    else if (o.material){
+      const n = (o.material.name || '').toLowerCase();
+      if (/window|glass/.test(n) && !/hl_|bulb|drl|red_glass/.test(n)){
+        o.material = new THREE.MeshPhysicalMaterial({color: 0x9fb4c4, transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0, depthWrite: false, envMapIntensity: 0.8});
+        o.renderOrder = 2;
+      } else o.material.envMapIntensity = 0.6;
+    }
+  });
+  m.rotation.y = Math.PI; m.scale.setScalar(CAR_SCALE);
+}
+const EYE_IN_MODEL = new THREE.Vector3(-0.55, 0.86, -0.85);   // 운전석 눈 위치 (모델 좌표)
+Promise.all([loadGLB('assets/m4.glb'), loadGLB('assets/ghost.glb')]).then(([car, g]) => {
+  prepCar(car, false);
+  const e = EYE_IN_MODEL.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiplyScalar(CAR_SCALE);
+  car.position.copy(e.negate()); carRig.add(car);
+  prepCar(g, true);
+  const ge = new THREE.Vector3(-1.05, -0.5, -0.34).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiplyScalar(CAR_SCALE);   // 차량 중심·바닥
+  g.position.set(-ge.x, GROUND - ge.y, -ge.z); ghost.add(g);
+  document.getElementById('load').remove(); ready = true;
+}).catch(err => { document.getElementById('load').textContent = 'MODEL LOAD ERROR'; console.error(err); window.err = String(err); });
+
+['B', 'C', 'D', 'Dp', 'E', 'A_shift', 'A_dial'].forEach(k => addHud(k));
+// G·H: side-window strip, anchored to the left window glass
+(() => { const m = addHud('GH', 1.4); m.position.set(-1.05, -0.38, -0.55); m.lookAt(0, -0.2, 0); })();
+
+/* ============================================================
+   AUDIO — isolated exhaust loops, driven by the drive phase
+   ============================================================ */
+let actx = null, voices = {};
+async function startAudio(){
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const master = actx.createGain(); master.gain.value = 0.9;
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;   // 실내에서 듣는 배기음
+  lp.connect(master); master.connect(actx.destination);
+  for (const k of ['cruise', 'low', 'high']){
+    const buf = await fetch(`assets/exhaust_${k}.m4a`).then(r => r.arrayBuffer()).then(a => actx.decodeAudioData(a));
+    const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const g = actx.createGain(); g.gain.value = 0; src.connect(g).connect(lp); src.start();
+    voices[k] = {src, g};
+  }
+}
+function updateAudio(D, braking){
+  if (!actx || !voices.cruise) return;
+  const t = actx.currentTime, r = D.rpm / 5600;          // 루프 원음 ≈ 5,600 rpm
+  voices.cruise.src.playbackRate.setTargetAtTime(r, t, 0.05);
+  voices.high.src.playbackRate.setTargetAtTime(r * 0.62, t, 0.05);
+  voices.low.src.playbackRate.setTargetAtTime(r * 1.05, t, 0.05);
+  const hi = THREE.MathUtils.smoothstep(D.rpm, 6300, 7300) * D.throttle;
+  voices.cruise.g.gain.setTargetAtTime((0.25 + 0.6 * D.throttle) * (1 - 0.5 * hi), t, 0.06);
+  voices.high.g.gain.setTargetAtTime(0.55 * hi, t, 0.06);
+  voices.low.g.gain.setTargetAtTime(0.75 * braking + 0.1, t, 0.06);   // 오버런 · 다운시프트
+}
+
+/* ============================================================
+   APP LINK — the app's 화면 구성 writes localStorage 'xrealM'
+   ============================================================ */
+function readCfg(){
+  let S = {}; try { S = JSON.parse(localStorage.getItem('xrealM') || '{}'); } catch (e) {}
+  const z = Object.assign({B: true, C: true, D: true, Dp: true, F: true, GH: true}, S.zones || {});
+  const cl = S.cluster || 'shift';
+  ['B', 'C', 'D', 'Dp', 'F', 'GH'].forEach(k => uiGroup(k).target = z[k] ? 1 : 0);
+  uiGroup('A_shift').target = cl === 'shift' ? 1 : 0; uiGroup('A_dial').target = cl === 'dial' ? 1 : 0; uiGroup('E').target = 1;
+}
+readCfg();
+window.addEventListener('storage', e => { if (e.key === 'xrealM') readCfg(); });
+setInterval(readCfg, 800);   // iframe·파일 열기 등 storage 이벤트가 안 오는 환경 대비
+const appFrame = document.getElementById('app'); appFrame.src = APP_URL;
+document.getElementById('toggleApp').onclick = e => { document.body.classList.toggle('noapp'); e.target.textContent = document.body.classList.contains('noapp') ? '앱 보기' : '앱 숨기기'; resize(); };
+
+function setOpacity(obj, a){
+  obj.visible = a > 0.01;
+  obj.traverse(o => { const m = o.material; if (!m) return;
+    if (m.uniforms && m.uniforms.uA) m.uniforms.uA.value = a;
+    else { if (m.userData.baseOp === undefined) m.userData.baseOp = m.opacity; m.opacity = m.userData.baseOp * a; } });
+}
+
+/* ============================================================
+   HEAD LOOK
+   ============================================================ */
+let tYaw = +(Q.get('yaw') || 0), tPitch = 0, yaw = tYaw, pitch = 0;
+stage.addEventListener('pointermove', e => {
+  const r = stage.getBoundingClientRect();
+  const nx = (e.clientX - r.left) / r.width * 2 - 1, ny = (e.clientY - r.top) / r.height * 2 - 1;
+  tYaw = -nx * YAW_MAX; tPitch = -ny * PITCH_MAX;
+});
+stage.addEventListener('pointerleave', () => { tYaw = 0; tPitch = 0; });
+
+/* ============================================================
+   LOOP
+   ============================================================ */
+let ready = false;
+function resize(){
+  const r = stage.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+const clock = new THREE.Clock();
+/* ---------- drive model: speed · gear · rpm follow the clip (accelerate → brake at each braking point) ---------- */
+const K = {3: 52, 4: 43, 5: 37};            // rpm per km/h by gear
+let rpmS = 5600, lastGear = 4, blip = 0, lapStart = performance.now() / 1000 - 41.2;
+const LAST = 73.05, BEST = 72.43;
+function drive(k, dt){
+  let speed, gear, throttle;
+  if (k < 0.78){ const a = k / 0.78; speed = 150 + 46 * (1 - Math.pow(1 - a, 1.4)); gear = speed < 168 ? 4 : 5; throttle = 1; }
+  else { const b = (k - 0.78) / 0.22; speed = 196 - 76 * (1 - Math.pow(1 - b, 2)); gear = speed > 170 ? 5 : speed > 140 ? 4 : 3; throttle = 0; }
+  if (gear < lastGear) blip = 650;            // 다운시프트 블립
+  lastGear = gear; blip *= Math.exp(-dt / 0.12);
+  const rpm = speed * K[gear] + blip;
+  rpmS += (rpm - rpmS) * Math.min(1, dt * 14);
+  return {speed, gear, throttle, rpm: rpmS};
+}
+function segInfo(t){
+  // 영상은 5.375 s에서 한 번 끊기고 10 s에서 처음으로 돌아감 → 구간마다 브레이킹 포인트를 새로 배치
+  const a = t < VIDEO.cut, s0 = a ? 0 : VIDEO.cut, len = a ? VIDEO.cut : VIDEO.dur - VIDEO.cut;
+  return {k: (t - s0) / len, el: t - s0, len};
+}
+function frame(){
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = Q.get('t') ? +Q.get('t') : (video.currentTime || 0);
+  const {k, el} = segInfo(t);
+
+  // head
+  const idle = Math.sin(performance.now() / 2400) * 0.6;
+  yaw += (tYaw - yaw) * Math.min(1, dt * 5); pitch += (tPitch - pitch) * Math.min(1, dt * 5);
+  head.rotation.set(THREE.MathUtils.degToRad(pitch - HUD_PITCH + idle * 0.2), THREE.MathUtils.degToRad(yaw + idle * 0.3), 0, 'YXZ');
+
+  // braking point: starts far at each segment start, closes in at road speed, snaps back far after the cut
+  const dBrake = 31 - SPEED * el;
+  marker.position.set(0.6, GROUND + 0.02, -dBrake);
+  board.position.set(5.2, GROUND + 1.25, -(dBrake + 2)); board.lookAt(0, GROUND + 1.25, 0);
+  drawBrake(Math.max(0, Math.round(dBrake / 5) * 5));
+  markMat.uniforms.uT.value = performance.now() / 1000;
+  lineMat.uniforms.uOff.value = SPEED * t;
+
+  // ghost: runs on the line a little ahead, gaining in the corner exit and dropping back under braking
+  const gd = 10.5 + 2.0 * Math.sin(k * Math.PI) + 0.8 * Math.sin(t * 0.9);
+  const gx = 0.55 + 0.35 * Math.sin(gd / 18);
+  ghost.position.set(gx, 0, -gd); ghost.rotation.y = Math.atan(0.35 / 18 * Math.cos(gd / 18)) * 0.6;
+
+  // fades from app config
+  for (const key in UI){ const u = UI[key]; u.cur += (u.target - u.cur) * Math.min(1, dt * 6); u.objs.forEach(o => setOpacity(o, u.cur)); }
+
+  const braking = THREE.MathUtils.smoothstep(k, 0.78, 0.97);
+  const D = drive(k, dt);
+  const now = performance.now() / 1000, lap = (now - lapStart) % BEST;
+  const brakeIn = Math.max(0, dBrake);
+  const S = {speed: D.speed, gear: D.gear, rpm: D.rpm, throttle: D.throttle, lap, last: LAST,
+    delta: -0.32 + 0.12 * Math.sin(lap * 0.35) + 0.06 * braking,
+    mapPos: (() => { const f = (lap / BEST) * TRACK.length, i = Math.floor(f) % TRACK.length, j = (i + 1) % TRACK.length, u = f - Math.floor(f); return [TRACK[i][0] + (TRACK[j][0] - TRACK[i][0]) * u, TRACK[i][1] + (TRACK[j][1] - TRACK[i][1]) * u]; })(),
+    sector: lap < 24 ? 'S1' : lap < 49 ? 'S2' : 'S3',
+    tyre: 90 + 4 * D.throttle + 2 * Math.sin(now * 0.2), oil: 117 + 2 * Math.sin(now * 0.13),
+    brakeIn, engineer: brakeIn < 9 ? 'BRAKE · T7 NOW' : brakeIn < 22 ? 'ENGINEER · T7 BRAKE 10M LATER' : k < 0.35 ? 'ENGINEER · PUSH · S2 GREEN' : 'ENGINEER · GAP TO BEST −0.32',
+    spotter: 'CLEAR', track: TRACK};
+  hud.draw(S, Object.fromEntries(Object.entries(UI).map(([kk, u]) => [kk, u.cur > 0.01])));
+  updateAudio(D, braking);
+  renderer.render(scene, camera);
+  if (ready && Q.get('shot') && video.readyState >= 2 && !video.seeking) window.done = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ============================================================
+   START
+   ============================================================ */
+if (Q.get('vsrc')) video.src = Q.get('vsrc');
+if (Q.get('t')) { video.addEventListener('loadeddata', () => { video.pause(); video.currentTime = +Q.get('t'); }, {once: true}); video.load(); }
+else video.play().catch(() => {});
+document.getElementById('go').onclick = async () => {
+  document.getElementById('start').remove();
+  video.currentTime = 0; await video.play().catch(() => {});
+  try { await startAudio(); } catch (e) { console.warn('audio', e); }
+};
+if (Q.get('shot')) { document.getElementById('start').remove(); }
+</script>
+</body>
+</html>
