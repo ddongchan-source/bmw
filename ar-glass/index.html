@@ -133,14 +133,19 @@ const UI = {};   // key -> {objs:[], target, cur}
 function uiGroup(key){ return UI[key] || (UI[key] = {objs: [], target: 1, cur: 1}); }
 
 // vehicle-anchored HUD planes — placed where they sat in the existing driver-view design
+const HUD_SCALE = 0.6;             // 전체 UI 크기
+// 클러스터 · 시프트 게이지: 핸들 정중앙 위 (차량 기준 방위각 0°, 아래 끝이 핸들 림(약 −3.6°)보다 위)
+const HUD_PLACE = {A_shift: {el: -1.6, scale: 0.5}, A_dial: {el: -0.2, scale: 0.42}};
 function addHud(key, dist = 3.2){
   const [x0, y0, x1, y1] = UI_BOX[key];
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const dir = new THREE.Vector3((cx - BASE.w / 2) / BASE.f * 0.74, -(cy - BASE.h / 2) / BASE.f * 0.92, -1).applyAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-HUD_PITCH));
-  const w = (x1 - x0) / BASE.f * dist, h = (y1 - y0) / BASE.f * dist;
+  const pl = HUD_PLACE[key], sc = pl ? pl.scale : HUD_SCALE;
+  const dir = pl ? new THREE.Vector3(0, Math.tan(THREE.MathUtils.degToRad(pl.el)), -1)
+                 : new THREE.Vector3((cx - BASE.w / 2) / BASE.f * 0.74, -(cy - BASE.h / 2) / BASE.f * 0.92, -1).applyAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-HUD_PITCH));
+  const w = (x1 - x0) / BASE.f * dist * sc, h = (y1 - y0) / BASE.f * dist * sc;
   const mat = new THREE.MeshBasicMaterial({map: hud.texture(key), transparent: true, depthTest: false, depthWrite: false, toneMapped: false});
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  m.position.copy(dir.multiplyScalar(dist)); m.lookAt(0, 0, 0);
+  m.position.copy(dir.normalize().multiplyScalar(dist)); m.lookAt(0, 0, 0);
   m.renderOrder = 30; carRig.add(m);
   uiGroup(key === 'A_shift' || key === 'A_dial' ? key : key).objs.push(m);
   return m;
@@ -163,7 +168,7 @@ const lineMat = new THREE.ShaderMaterial({
     }`
 });
 const lineGeo = (() => {
-  const pts = []; for (let z = 2; z <= 70; z += 1) pts.push(new THREE.Vector3(0.55 + 0.35 * Math.sin(z / 18), GROUND + 0.02, -z));
+  const pts = []; for (let z = 2; z <= 70; z += 1) pts.push(new THREE.Vector3(1.45 + 0.35 * Math.sin(z / 18), GROUND + 0.02, -z));
   const curve = new THREE.CatmullRomCurve3(pts); const N = 140, W = 1.35; const pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++){ const p = curve.getPoint(i / N), t = curve.getTangent(i / N); const s = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(W / 2);
     pos.push(p.x - s.x, p.y, p.z - s.z, p.x + s.x, p.y, p.z + s.z); uv.push(0, i / N, 1, i / N);
@@ -356,15 +361,15 @@ function frame(){
 
   // braking point: starts far at each segment start, closes in at road speed, snaps back far after the cut
   const dBrake = 31 - SPEED * el;
-  marker.position.set(0.6, GROUND + 0.02, -dBrake);
+  marker.position.set(1.3, GROUND + 0.02, -dBrake);
   board.position.set(5.2, GROUND + 1.25, -(dBrake + 2)); board.lookAt(0, GROUND + 1.25, 0);
   drawBrake(Math.max(0, Math.round(dBrake / 5) * 5));
   markMat.uniforms.uT.value = performance.now() / 1000;
   lineMat.uniforms.uOff.value = SPEED * t;
 
   // ghost: runs on the line a little ahead, gaining in the corner exit and dropping back under braking
-  const gd = 10.5 + 2.0 * Math.sin(k * Math.PI) + 0.8 * Math.sin(t * 0.9);
-  const gx = 0.55 + 0.35 * Math.sin(gd / 18);
+  const gd = 12.5 + 2.0 * Math.sin(k * Math.PI) + 0.8 * Math.sin(t * 0.9);
+  const gx = 1.45 + 0.35 * Math.sin(gd / 18);
   ghost.position.set(gx, 0, -gd); ghost.rotation.y = Math.atan(0.35 / 18 * Math.cos(gd / 18)) * 0.6;
 
   // fades from app config
