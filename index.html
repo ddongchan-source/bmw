@@ -132,12 +132,16 @@ button.card:active,.qa:active,.btn:active,.row:active{transform:scale(.98)}
 .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ph.has{border:0;background:none}
 .ph.has.fit-glasses img,.ph.has.fit-glassesSmall img{object-fit:contain}
-.ph.has.fit-hero img{object-fit:cover;object-position:center top}
 .replay .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;transition:opacity .4s}
 .replay.playing .bg{opacity:.18}
 
 /* ---------- Home ---------- */
-.hero{height:440px;border-radius:0;border-left:0;border-right:0;border-top:0;margin:0 -24px}
+.hero{height:440px;border-radius:0;border-left:0;border-right:0;border-top:0;margin:0 -24px;position:relative;overflow:visible}
+/* Figma A · 차량 홈: 이미지 510×638 @(-58,-91) + 상단 흰색 그라디언트 194px */
+.ph.has.fit-hero img{position:absolute;inset:auto;left:-58px;top:-91px;width:510px;height:638px;object-fit:cover;object-position:center}
+.ph.has.fit-hero::after{content:'';position:absolute;left:0;top:0;width:393px;height:194px;background:linear-gradient(#fff,rgba(255,255,255,0));pointer-events:none}
+.fuel,.segbar,.qas{position:relative;z-index:1}
+.device.homemode .statusbar{background:none}
 .topbar{position:absolute;top:52px;left:24px;right:16px;display:flex;align-items:center;gap:8px;z-index:5}
 .topbar .name{flex:1;font:500 20px var(--font-en)}
 .fuel{text-align:center;margin-top:12px}
@@ -969,6 +973,7 @@ function render(dir){
   const key=stack[stack.length-1];
   const prev=app.querySelector('.scroll');const keep=dir==='same'&&prev?prev.scrollTop:0;
   document.getElementById('device').classList.toggle('lockmode',key==='Q0'||key==='V');
+  document.getElementById('device').classList.toggle('homemode',key==='A');
   app.innerHTML=`<div class="screen ${dir==='back'?'back':''}" style="${dir==='same'?'animation:none':''}">${SCREENS[key]()}</div>`;
   const sc=app.querySelector('.scroll');if(sc)sc.scrollTop=keep;
   save();
