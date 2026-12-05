@@ -264,6 +264,43 @@ button.card:active,.qa:active,.btn:active,.row:active{transform:scale(.98)}
 .opt-prev{height:96px;margin-bottom:14px;display:grid;place-items:center}
 .flash{animation:flash .9s}
 @keyframes flash{30%{background:rgba(129,196,255,.25)}}
+
+/* ---------- Lock screen (Q0 · V) ---------- */
+.device.lockmode .statusbar{background:none;color:#fff}
+.device.lockmode .statusbar .time{visibility:hidden}
+.device.lockmode .statusbar .batt{background:#fff}
+.lock{position:absolute;inset:0;color:#fff;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.lock.d30{background:linear-gradient(180deg,#1C2129 0%,#2A3340 45%,#4A4A50 75%,#8A6E62 100%)}
+.lock.next{background:linear-gradient(180deg,#0E1117 0%,#1A1E26 50%,#3A3A40 85%,#5A5052 100%)}
+.lock .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000}
+.lock .ldate{margin-top:86px;font-size:19px;font-weight:500;opacity:.92}
+.lock .ltime{font:300 96px/1 var(--font-en);letter-spacing:-.02em;margin-top:6px}
+.lock .lpill{margin-top:22px;height:38px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);display:flex;align-items:center;gap:10px;font:600 12.5px var(--font-en);letter-spacing:.04em}
+.lock .lpill b{color:var(--signal);font-size:15px;font-weight:600}
+.lock .notif{position:absolute;left:14px;right:14px;bottom:200px;border-radius:24px;background:rgba(245,245,243,.86);backdrop-filter:blur(24px);color:#0B0B0D;padding:14px 16px 16px;text-align:left;transform-origin:50% 100%;animation:notifIn .6s cubic-bezier(.2,.9,.3,1.2) .5s both}
+.lock .notif .nh{display:flex;align-items:center;gap:8px;font:500 13px var(--font-en);color:#5C5F63}
+.lock .notif .nh i{width:22px;height:22px;border-radius:6px;background:#0B0B0D;display:grid;place-items:center;color:#fff}
+.lock .notif .nh span{margin-left:auto;font-family:var(--font-kr);font-size:12.5px;color:#8A8D91}
+.lock .notif b{display:block;font-size:15px;font-weight:600;margin-top:8px}
+.lock .notif p{font-size:14.5px;line-height:1.45;margin-top:3px}
+.lock .lbtns{position:absolute;bottom:56px;left:42px;right:42px;display:flex;justify-content:space-between}
+.lock .lbtns i{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.lock .homeind{background:#fff}
+@keyframes notifIn{from{opacity:0;transform:translateY(30px) scale(.9)}to{opacity:1;transform:none}}
+.steps{margin-top:18px;padding:20px}
+.steps .st{display:flex;gap:14px;align-items:center;margin-top:16px}
+.steps .st .n{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.4);display:grid;place-items:center;font:500 13px var(--font-en);flex:none}
+.steps .st .t{font-size:15px;font-weight:500}
+.steps .st .s{font-size:12.5px;color:var(--silver-200);margin-top:2px}
+.card.carpick{display:flex;gap:16px;align-items:center;width:100%;padding:14px}
+.carpick .th{width:84px;height:66px;border-radius:16px;background:var(--bg-subtle);flex:none;overflow:hidden;display:grid;place-items:center}
+.carpick .th img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.carpick .ov{font:600 11px var(--font-en);letter-spacing:.08em;color:var(--text-2)}
+.carpick.sel .ov{color:var(--text-accent)}
+.battcard{padding:22px 20px;margin-top:20px}
+.battcard .segbar{margin-top:18px}
+body.rec{background:#000;display:block;min-height:0}
+body.rec .device{border-radius:0;box-shadow:none;margin:0}
 </style>
 </head>
 <body>
@@ -284,9 +321,11 @@ const IMAGES = {
   hero: 'img/hero.png',                 // 차량 히어로 (M4 Competition 정면, 투명 배경)
   glasses: 'img/glasses.png',           // AR 글라스 제품 이미지
   glassesSmall: 'img/glasses.png',      // XREAL M 허브 상단 글라스
-  track: 'img/racing.png',              // 라운드 상세 상단 (레이스 이미지)
-  simRoom: 'img/driving-center.png',    // 시뮬레이터 예약 상단
-  replay: 'img/pit-replay.png',         // 세션 리포트 · 피트 리플레이 배경
+  track: 'img/racing.jpg',              // 라운드 상세 상단 (레이스 이미지)
+  simRoom: 'img/driving-center.jpg',    // 시뮬레이터 예약 상단
+  replay: 'img/pit-replay.jpg',         // 세션 리포트 · 피트 리플레이 배경
+  league: 'img/racing.jpg',            // 라이선스 M 오너 리그 소개 상단
+  carThumb: 'img/hero.png',            // 교육 차량 선택 썸네일
 };
 
 /* =========================================================
@@ -297,7 +336,7 @@ const IMAGES = {
    파일이 없으면 자동으로 도식(구역 박스) 미리보기로 대체됩니다.
    ========================================================= */
 const AR_DIR = 'ar';
-const MODE_DIR = { '서킷':'circuit', '공도':'road', '시뮬레이터':'sim' };
+const MODE_DIR = { '서킷':'circuit' };   // 화면 구성은 서킷 하나로 통합
 const AR_LAYERS = {
   base:'base.jpg',       // 배경 (UI 없음)
   A_shift:'A_shift.png', // A · 핸들 위 — 시프트 라이트
@@ -383,16 +422,15 @@ const DEFAULT = {
   iris:true, lost:false, irisDate:'2026. 3. 12.',
   lensL:-2.25, lensR:-2.00, center:'강남', lensDay:3, lensTime:'14:00', withService:true, lensReq:null,
   ticket:1, simDay:4, simSlot:'11:00', simGlasses:true, simGhost:'대리점 첫 랩 1:18.64', simCoach:'LV1 · 자동', simBooking:null,
-  roundJoined:false, standTab:'B', read:{}
+  roundJoined:false, standTab:'B', read:{},
+  lic:{day:4, slot:'11:00', glasses:true, car:'my', ghostSave:true, done:false}
 };
 let S;
-try{S=Object.assign(structuredClone(DEFAULT),JSON.parse(localStorage.getItem('xrealM')||'{}'));}catch(e){S=structuredClone(DEFAULT);}
+try{S=Object.assign(structuredClone(DEFAULT),JSON.parse(localStorage.getItem('xrealM')||'{}'));S.cfgMode='서킷';}catch(e){S=structuredClone(DEFAULT);}
 const save=()=>{try{localStorage.setItem('xrealM',JSON.stringify(S));}catch(e){}};
 
 const ZONES={
-  '서킷':{B:['clock','B · 랩타임'],C:['tower','C · 타이밍 타워','내 기록 대비 순위'],D:['map2','D · 트랙맵'],Dp:['car',"D' · 차량 상태",'이상이 있을 때만'],F:['road','F · 노면 가이드','코치 레벨에 따라 줄어듦'],GH:['side','G · H · 측면 창','코너 시선 · 스포터 · 피트 보드']},
-  '공도':{B:['clock','B · 시계'],C:['tower','C · 도로 표지판','최대 2개까지 표시'],D:['map2','D · 내비게이션'],Dp:['car',"D' · 차량 상태",'이상이 있을 때만'],F:['road','F · 교차로 화살표','교차로에서만 표시'],GH:['side','G · H · 측면 창','사각지대 · 교차로 확인']},
-  '시뮬레이터':{B:['clock','B · 랩타임'],C:['tower','C · 타이밍 타워','반복 횟수 · 베스트'],D:['map2','D · 트랙맵'],Dp:['car',"D' · 차량 상태",'시뮬레이터에서는 숨김'],F:['road','F · 이상적 라인','파란 선 · 내 라인 흰 선'],GH:['side','G · H · 측면 창','코너 시선 · 즉시 리플레이']}
+  '서킷':{B:['clock','B · 랩타임'],C:['tower','C · 타이밍 타워','내 기록 대비 순위'],D:['map2','D · 트랙맵'],Dp:['car',"D' · 차량 상태",'이상이 있을 때만'],F:['road','F · 노면 가이드','코치 레벨에 따라 줄어듦'],GH:['side','G · H · 측면 창','코너 시선 · 스포터 · 피트 보드']}
 };
 const GHOSTS={best:['ghost','내 베스트','1:12.43'],p1:['flag','클래스 1위','1:11.72'],dealer:['car','대리점 첫 랩','1:18.64'],last:['clock','지난 랩','1:13.05']};
 const COACH={auto:['gauge','자동','기록이 안정되면 다음 단계로'],lv1:['road','LV1 · 풀 가이드','라인 · 브레이킹 보드 · 음성 코치'],lv2:['flag','LV2 · 포인트만','브레이킹 포인트와 에이펙스'],eng:['ghost','엔지니어','고스트와 기록 차이만']};
@@ -518,6 +556,10 @@ C(){
     <div class="sub" style="margin:18px 0 10px">다음 레벨까지 — 코너 3곳의 기록을 안정시키세요</div>
     <div class="bar"><i style="width:64%"></i></div>
   </button>
+  <button class="card" data-a="go" data-p="Q" id="hub-league" style="display:flex;gap:14px;align-items:center;width:100%;margin-top:12px;padding:16px">
+    <span style="width:46px;height:46px;border-radius:50%;background:var(--bg-inverse);color:#fff;display:grid;place-items:center;flex:none">${ic('trophy',22)}</span>
+    <div style="flex:1"><div class="overline" style="font-size:10.5px">License M Owner League</div><div style="font-size:16px;font-weight:500;margin-top:3px">라이선스 M 오너 리그 · ${S.lic.done?'교육 신청 완료':'D-30'}</div></div>
+    <span class="chev">${ic('chevR',20)}</span></button>
   ${h1('다음 세션','전체 보기','go','M')}
   <button class="card" data-a="go" data-p="M" style="display:flex;gap:16px;align-items:center;width:100%">
     <div style="width:64px;height:100px;border-radius:18px;border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none"><span class="overline" style="font-size:11px">Sat</span><span class="en" style="font-size:34px;font-weight:300">28</span><span class="en sub" style="font-size:11px">NOV</span></div>
@@ -540,7 +582,7 @@ C(){
 },
 /* ---------- D · 내 AR 글라스 ---------- */
 D(){
-  const modeLbl={auto:'공도 모드 · 자동 전환',서킷:'서킷 모드 · 수동',공도:'공도 모드 · 수동',시뮬레이터:'시뮬레이터 모드 · 수동'}[S.glassMode];
+  const modeLbl={auto:'자동 전환 · 서킷 진입 시 서킷 모드',서킷:'서킷 모드 · 수동',공도:'공도 모드 · 수동',시뮬레이터:'시뮬레이터 모드 · 수동'}[S.glassMode];
   const stat=(v,l,al,en=true)=>`<div style="text-align:${al}"><div class="${en?'en':''}" style="font-size:36px;font-weight:300;letter-spacing:-.02em;line-height:1.1">${v}</div><div class="sub" style="font-size:12px;margin-top:2px">${l}</div></div>`;
   return `${header('내 AR 글라스')}<div class="scroll">
   <div class="center" style="margin-top:14px"><button class="tag" data-a="sheet" data-p="mode" style="gap:8px"><i style="width:7px;height:7px;border-radius:50%;background:var(--green)"></i>${modeLbl}</button></div>
@@ -565,15 +607,14 @@ E(){
     `<div style="display:flex;align-items:center;gap:4px"><i style="width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8)"></i><span style="width:50px;height:50px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8);display:grid;place-items:center;font:600 12px var(--font-en)">182</span><i style="width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8)"></i></div>`}</div>
     <div style="font-size:15px;font-weight:500">${t}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span class="sub" style="${on?'color:var(--text-1);font-weight:500':''}">${on?'사용 중':'선택'}</span><span class="radio ${on?'on':''}">${on?ic('check',16,2.2):''}</span></div></button>`;};
   return `${header('화면 구성')}<div class="scroll">
-  <div class="seg" style="margin-top:14px">${['서킷','공도','시뮬레이터'].map(m=>`<button class="${S.cfgMode===m?'on':''}" data-a="cfgMode" data-p="${m}">${m}</button>`).join('')}</div>
-  <div class="arwrap">${arView(S.cfgMode,z,false)}</div>
+  <div class="arwrap" style="margin-top:14px">${arView(S.cfgMode,z,false)}</div>
   <div class="zsum"><b id="zcount">${zoneCount()}</b><button class="tag" data-a="zonesReset">기본값으로</button></div>
-  <p class="body2" style="margin-top:10px">화면의 UI를 직접 눌러 켜고 끌 수 있어요. 위치는 고정되어, 시뮬레이터에서 익힌 시선이 서킷까지 그대로 이어집니다.</p>
+  <p class="body2" style="margin-top:10px">화면의 UI를 직접 눌러 켜고 끌 수 있어요. 여기서 만든 서킷 화면 구성 하나가 시뮬레이터 룸과 실제 서킷에 그대로 적용됩니다.</p>
   ${h1('핸들 위 표시')}
   <div class="grid2" id="optgrid">${opt('shift','시프트 라이트')}${opt('dial','3원형 클러스터')}</div>
   ${h1('항상 표시')}
   ${list([{i:'gauge',t:'A · 속도 · 기어',v:'항상',lock:true,a:'lockedZone',p:'A · 속도 · 기어'},{i:'bellA',t:'E · 안전 알림',v:'항상',lock:true,a:'lockedZone',p:'E · 안전 알림'}])}
-  ${h1('구역',S.cfgMode+' 모드')}
+  ${h1('구역','서킷')}
   ${list(Object.entries(Z).map(([id,[i,t,s]])=>({i,t,s,toggle:S.zones[id],a:'zone',p:id,id:'zr-'+id})))}
   </div>${tabbar(2)}`;
 },
@@ -763,6 +804,104 @@ P(){
   <p class="body2" style="margin:14px 0 20px">고스트 랩타임 경쟁 · 차량 간 접촉 없음</p>
   <button class="btn primary" data-a="go" data-p="M">다음 라운드 R3 보기</button>
   </div>${tabbar(3)}`;
+},
+
+/* =========================================================
+   05 · 라이선스 M 오너 리그 (흐름 영상)
+   ========================================================= */
+/* ---------- Q0 · 잠금화면 알림 D-30 ---------- */
+Q0(){
+  return `<div class="lock d30"><div class="island"></div>
+  <div class="ldate">12월 5일 금요일</div><div class="ltime">18:42</div>
+  <div class="lpill">LICENSE M OWNER LEAGUE <b>D-30</b></div>
+  <button class="notif" data-a="go" data-p="Q"><div class="nh"><i>${ic('xm',14)}</i>XREAL M<span>지금</span></div>
+    <b>라이선스 M 오너 리그</b><p>라이선스 M 오너 리그 개최까지 한 달 남았습니다! 마음껏 달려보세요!</p></button>
+  <div class="lbtns"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/><path d="M12 13v2"/></svg></i><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></i></div><div class="homeind"></div></div>`;
+},
+/* ---------- Q · 리그 소개 ---------- */
+Q(){
+  const rows=[{i:'ghost',t:'세션 운영',v:'12대 · 각기 다른 출발점',none:true},{i:'gauge',t:'예선 → 결선',v:'60명 → 20명 → 4명',none:true},{i:'trophy',t:'시상',v:'1–3위 트로피 · 오너십 혜택',none:true},{i:'glasses',t:'필요 장비',v:'내 AR 글라스 · 헬멧',none:true}];
+  return `${header('라이선스 M 오너 리그')}<div class="scroll">
+  ${img('league','리그 대표 이미지','', 'height:190px;margin-top:14px;border-radius:28px')}
+  <div class="overline" style="margin-top:18px">License M Owner League · Season 1</div>
+  <div style="font-size:24px;font-weight:500;margin-top:6px">라이선스 M 오너 리그</div>
+  <div class="tags" style="margin-top:14px"><span class="tag">2027.01.09 (토)</span><span class="tag">영종도</span><span class="tag inv">D-30</span></div>
+  <div class="card inverse steps"><div class="sub">참가까지 3단계</div>
+    ${[['01','라이선스 교육','시뮬레이터 룸 · 내 차로 90분'],['02','서킷 실주행','AR 코칭과 함께 첫 랩'],['03','리그 참가','LICENSE M 취득 오너 한정']].map(([n,t,s])=>`<div class="st"><span class="n">${n}</span><div><div class="t">${t}</div><div class="s">${s}</div></div></div>`).join('')}</div>
+  ${h1('리그 방식')}
+  ${list(rows)}
+  <button class="btn primary" data-a="go" data-p="R" style="margin-top:24px" id="cta-Q">라이선스 교육 신청</button>
+  </div>${tabbar(3)}`;
+},
+/* ---------- R · 라이선스 교육 일정 ---------- */
+R(){
+  const L=S.lic;
+  const days=DAYS.map((d,i)=>`<button class="date ${i===L.day?'on':''} ${i===0?'off':''}" data-a="licDay" data-p="${i}" id="ld-${i}"><small>${d}</small><b>${6+i}</b></button>`).join('');
+  const slots=[['09:30','2자리'],['11:00','1자리'],['14:00','off'],['16:30','3자리'],['18:00','4자리'],['19:30','4자리']];
+  return `${header('라이선스 교육 예약')}<div class="scroll">
+  ${img('simRoom','시뮬레이터 룸 이미지','', 'height:150px;margin-top:14px;border-radius:28px')}
+  <div style="font-size:18px;font-weight:500;margin-top:16px">영종도 BMW 드라이빙 센터</div><div class="sub" style="font-size:13px;margin-top:4px">LICENSE M · STEP 1 시뮬레이터 교육 · 90분</div>
+  ${h1('날짜','2026년 12월')}
+  <div class="chips">${days}</div>
+  ${h1('세션')}
+  <div class="slots">${slots.map(([t,st])=>`<button class="slot ${t===L.slot?'on':''} ${st==='off'?'off':''}" data-a="licSlot" data-p="${t}" id="ls-${t.replace(':','')}"><b>${t}</b><small>${t===L.slot?'선택됨':(st==='off'?'마감':st)}</small></button>`).join('')}</div>
+  <div style="margin-top:22px">${list([{i:'glasses',t:'내 글라스 사용',s:'내 화면 구성 · 코치 레벨 적용',toggle:L.glasses,a:'licToggle',p:'glasses|내 글라스 사용'},{i:'ghost',t:'고스트',v:'교육 기준 랩 1:21.00',a:'toastMsg',p:'교육 기준 랩 고스트가 함께 달립니다'},{i:'gauge',t:'코치 레벨',v:'LV1 · 자동',a:'go',p:'F'}])}</div>
+  <div class="card" style="margin:20px 0;display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:500">리그 참가비 포함</span><b style="font-size:17px;font-weight:500">0원</b></div>
+  <button class="btn primary" data-a="go" data-p="S" id="cta-R">다음 · 차량 선택</button>
+  </div>${tabbar(3)}`;
+},
+/* ---------- S · 교육 차량 선택 ---------- */
+S_(){
+  const L=S.lic;
+  const pick=(k,ov,t,s,th)=>`<button class="card carpick ${L.car===k?'sel':''}" data-a="licCar" data-p="${k}" id="car-${k}" style="margin-top:12px"><div class="th">${th}</div><div style="flex:1"><div class="ov">${ov}</div><div style="font-size:16px;font-weight:500;margin-top:4px">${t}</div><div class="sub" style="margin-top:3px">${s}</div></div><span class="radio ${L.car===k?'on':''}">${L.car===k?ic('check',16,2.2):''}</span></button>`;
+  return `${header('차량 선택')}<div class="scroll">
+  <div style="font-size:22px;font-weight:500;margin-top:14px">교육에 사용할 차량</div><div class="sub" style="font-size:14px;margin:6px 0 8px;line-height:1.5">내 차로 배우면 시뮬레이터에서 익힌 감각이 서킷까지 그대로 이어져요.</div>
+  ${pick('my','MY CAR','M4 Competition','내 차 · 마지막 점검 11월 28일',`<img src="${IMAGES.carThumb}" alt="M4 Competition">`)}
+  ${pick('center','CENTER','M3 Competition 대여','센터 차량 · 교육 당일 배정',ic('car',30,1.2))}
+  ${h1('실내 세팅')}
+  ${list([{i:'gauge',t:'휠 플레이트 고정',s:'네 바퀴를 회전판 위에 고정',v:'도착 후 10분',none:true},{i:'ghost',t:'조작 연동',s:'스티어링 · 페달 · 패들 시프트',v:'✓ 자동',vok:true,none:true},{i:'shield',t:'차량 보호',s:'교육 중 실내 주행 보험 포함',v:'포함',none:true}])}
+  <button class="btn primary" data-a="go" data-p="T" style="margin-top:24px" id="cta-S">다음 · 글라스 연동</button>
+  </div>${tabbar(3)}`;
+},
+/* ---------- T · AR 글라스 연동 ---------- */
+T(){
+  const L=S.lic;
+  return `${header('AR 글라스 연동')}<div class="scroll">
+  <div style="font-size:22px;font-weight:500;margin-top:14px">글라스 준비 완료</div><div class="sub" style="font-size:14px;margin-top:6px">교육 당일 시뮬레이터 룸에서 바로 활성화됩니다.</div>
+  <div class="card inverse battcard"><div style="display:flex;align-items:center;gap:12px"><span class="ring" style="width:40px;height:40px;border-radius:50%;border:1px solid #5C5F63;display:grid;place-items:center">${ic('glasses',20)}</span><span style="font-size:16px;font-weight:500">AR 글라스 · 연결됨</span><i style="margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--signal)"></i></div>
+    <div class="metric-xl" style="margin-top:20px;color:var(--text-inv)">${S.battery}%</div><div class="sub" style="margin-top:12px">배터리 · 교육 90분 사용 가능</div>
+    <div class="segbar">${Array.from({length:10},(_,i)=>`<i class="${i<8?'on':''}"></i>`).join('')}</div></div>
+  <div style="margin-top:14px">${list([{i:'glasses',t:'화면 구성',s:`${S.cluster==='shift'?'시프트 라이트':'3원형 클러스터'} · 구역 A–H`,a:'go',p:'E'},{i:'gauge',t:'코치 레벨',s:'LV1 · 자동',a:'go',p:'F'},{i:'ghost',t:'교육 기록을 고스트로 저장',s:'서킷 첫 랩에서 내 기록과 겨루기',toggle:L.ghostSave,a:'licToggle',p:'ghostSave|고스트 저장'},{i:'helmet',t:'헬멧 호환',s:'풀페이스 헬멧 안에 착용',v:'✓ 확인됨',vok:true,none:true}])}</div>
+  <button class="btn primary" data-a="licSubmit" style="margin-top:24px" id="cta-T">신청 완료</button>
+  </div>${tabbar(3)}`;
+},
+/* ---------- U · 신청 완료 · 라이선스 티켓 ---------- */
+U(){
+  const L=S.lic;
+  const qr=Array.from({length:81},(_,i)=>((i*7+i%9*3)%5<2||[0,1,2,9,11,18,19,20,6,7,8,15,17,24,25,26,54,55,56,63,65,72,73,74].includes(i))?'<i></i>':'<i class="w"></i>').join('');
+  return `${header('신청 완료',false)}<div class="scroll">
+  <div style="font-size:24px;font-weight:500;margin-top:16px">라이선스 교육이 확정됐어요</div><div class="sub" style="font-size:14px;margin:6px 0 20px">교육을 마치면 리그 참가 자격이 열려요. D-30</div>
+  <div class="card inverse ticket">
+    <span class="overline" style="color:var(--text-3)">License M · Step 1</span>
+    <div style="font-size:26px;font-weight:500;margin-top:6px">12.${6+L.day} (${DAYS[L.day]})</div><div class="metric-l" style="margin:4px 0 10px">${L.slot}</div>
+    <div class="sub">영종도 BMW 드라이빙 센터 · 시뮬레이터 룸 2</div>
+    <div style="border-top:1px dashed rgba(255,255,255,.2);margin:22px -4px"></div><span class="cut" style="left:-12px"></span><span class="cut" style="right:-12px"></span>
+    <div style="display:flex;gap:20px"><div class="qr">${qr}</div>
+    <div style="display:flex;flex-direction:column;gap:6px"><span class="sub" style="font-size:12px">고스트</span><span style="font-size:14px;font-weight:500;line-height:1.4">교육 기준 랩<br>1:21.00</span><span class="sub" style="font-size:12px;margin-top:8px">코치</span><span style="font-size:14px;font-weight:500">LV1 · 자동</span></div></div>
+  </div>
+  ${h1('준비하기')}
+  ${list([{i:'plug',t:'글라스 충전',v:S.battery+'%',vok:true,a:'toastMsg',p:`현재 배터리 ${S.battery}% · 교육 전 시트 케이블로 충전하세요`},{i:'layout',t:'화면 구성 확인',s:`${S.cluster==='shift'?'시프트 라이트':'3원형 클러스터'} · 구역 A–H`,a:'go',p:'E'},{i:'cal',t:'캘린더에 추가',a:'toastMsg',p:'캘린더에 추가되었습니다'}])}
+  <button class="btn primary" data-a="reset" data-p="C" style="margin-top:28px">XREAL M 홈으로</button>
+  </div>${tabbar(3)}`;
+},
+/* ---------- V · 잠금화면 알림 · 다음 리그 ---------- */
+V(){
+  return `<div class="lock next"><div class="island"></div>
+  <div class="ldate">1월 9일 토요일</div><div class="ltime">21:30</div>
+  <div class="lpill">LICENSE M · SEASON 1 <b>2nd</b></div>
+  <button class="notif" data-a="go" data-p="Q"><div class="nh"><i>${ic('xm',14)}</i>XREAL M<span>지금</span></div>
+    <b>라이선스 M 오너 리그</b><p>다음 리그까지 3달입니다. 당신을 기다립니다!</p></button>
+  <div class="lbtns"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/><path d="M12 13v2"/></svg></i><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></i></div><div class="homeind"></div></div>`;
 }
 };
 
@@ -820,6 +959,7 @@ const SHEETS={
     <div class="acts"><button class="btn primary" data-a="sheetReplay">이 코너 리플레이</button><button class="btn secondary" data-a="sheetGo" data-p="E">글라스 가이드 설정</button></div>`;}
 };
 
+SCREENS.S=SCREENS.S_;
 /* =========================================================
    ROUTER + RENDER
    ========================================================= */
@@ -828,6 +968,7 @@ const app=document.getElementById('app');
 function render(dir){
   const key=stack[stack.length-1];
   const prev=app.querySelector('.scroll');const keep=dir==='same'&&prev?prev.scrollTop:0;
+  document.getElementById('device').classList.toggle('lockmode',key==='Q0'||key==='V');
   app.innerHTML=`<div class="screen ${dir==='back'?'back':''}" style="${dir==='same'?'animation:none':''}">${SCREENS[key]()}</div>`;
   const sc=app.querySelector('.scroll');if(sc)sc.scrollTop=keep;
   save();
@@ -925,7 +1066,6 @@ const A={
   cancelLens:()=>{S.lensReq=null;stack=['A','D','G'];render('back');toast('도수 변경 신청이 취소되었습니다','off');},
 
   /* screen config */
-  cfgMode:p=>{S.cfgMode=p;refresh();toast(`${p} 모드 화면을 편집합니다`);},
   cluster:p=>{if(S.cluster===p)return;S.cluster=p;save();syncLayers();
     const g=document.getElementById('optgrid');
     if(g){const tmp=document.createElement('div');tmp.innerHTML=SCREENS.E();const ng=tmp.querySelector('#optgrid');if(ng)g.innerHTML=ng.innerHTML;}
@@ -955,6 +1095,13 @@ const A={
   simSubmit:()=>{S.simBooking={day:S.simDay,slot:S.simSlot,ghost:S.simGhost,coach:S.simCoach};if(S.ticket>0)S.ticket=0;stack=['C','L'];render();toast('시뮬레이터 예약이 확정되었습니다');},
   cancelSim:()=>{S.simBooking=null;S.ticket=1;closeSheet();stack=['C'];render('back');toast('예약이 취소되었습니다 · 초대권을 돌려드렸어요','off');},
 
+  /* license M league */
+  licDay:p=>{S.lic.day=+p;refresh();toast(`12.${6+ +p} (${DAYS[+p]}) 교육일을 선택했습니다`);},
+  licSlot:p=>{S.lic.slot=p;refresh();toast(`${p} 세션을 선택했습니다`);},
+  licCar:p=>{S.lic.car=p;refresh();toast(p==='my'?'내 차 M4 Competition으로 교육합니다':'센터 차량 M3 Competition을 대여합니다');},
+  licToggle:p=>{const [k,l]=p.split('|');S.lic[k]=!S.lic[k];refresh();toast(`${l}${josa(l,'이','가')} ${S.lic[k]?'활성화':'비활성화'}되었습니다`,S.lic[k]?'ok':'off');},
+  licSubmit:()=>{S.lic.done=true;stack=['C','U'];render();toast('라이선스 교육 신청이 완료되었습니다');},
+
   /* season round */
   joinRound:()=>{S.roundJoined=true;go('N');toast('라운드 3 참가가 확정되었습니다');},
   cancelRound:()=>{S.roundJoined=false;closeSheet();refresh();toast('라운드 3 참가가 취소되었습니다','off');},
@@ -977,6 +1124,9 @@ document.addEventListener('click',e=>{
 /* reset demo: long-press status bar time area → double click */
 document.querySelector('.statusbar').style.pointerEvents='auto';
 document.querySelector('.statusbar .time').addEventListener('dblclick',()=>{try{localStorage.removeItem('xrealM');}catch(e){}S=structuredClone(DEFAULT);stack=['A'];render();toast('데모 상태를 초기화했습니다');});
+const qs=new URLSearchParams(location.search);
+if(qs.get('s')){stack=qs.get('s').split(',');}
+if(qs.get('rec')){document.body.classList.add('rec');}
 render();
 </script>
 </body>
