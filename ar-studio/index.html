@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XREAL M · AR 코칭 프로토 (시뮬레이터 화이트 룸)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..800;1,600..800&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+  :root{--u:1px;--cy:#4FD6F2;--lb:#81C4FF;--db:#16588E;--rd:#E7222E}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0B0B0D;color:#EDEDEB;font-family:Inter,'Noto Sans KR',system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+  #wrap{display:flex;height:100%;align-items:center;justify-content:center;gap:28px;padding:64px 24px 24px}
+  #stage{position:relative;flex:1;max-width:calc((100vh - 88px) * 16 / 9);aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#f3f4f6}
+  #stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+
+  /* AR Glass toggle */
+  #glassBtn{position:fixed;left:20px;top:16px;z-index:40;display:flex;align-items:center;gap:12px;height:36px;padding:0 8px 0 16px;border-radius:999px;background:#16171A;border:1px solid #2A2C31;color:#EDEDEB;font:600 13px Inter,sans-serif;letter-spacing:.04em;cursor:pointer}
+  #glassBtn .sw{width:44px;height:24px;border-radius:12px;background:#3A3C42;position:relative;transition:background .25s}
+  #glassBtn .sw::after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s}
+  #glassBtn.on .sw{background:#1C69D4}#glassBtn.on .sw::after{transform:translateX(20px)}
+  #glassBtn .st{font-weight:500;color:#8A8D91;min-width:26px}#glassBtn.on .st{color:var(--lb)}
+
+  /* look arrows */
+  .look{position:absolute;top:50%;z-index:12;width:calc(var(--u)*56);height:calc(var(--u)*56);margin-top:calc(var(--u)*-28);border-radius:50%;border:1px solid rgba(20,22,26,.18);background:rgba(255,255,255,.72);backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.12);transition:background .15s,transform .15s}
+  .look svg{width:45%;height:45%}
+  .look.on{background:#16171A;transform:scale(.94)}.look.on path{stroke:#fff}
+  #lkL{left:calc(var(--u)*18)}#lkR{right:calc(var(--u)*18)}
+  #hint{position:absolute;left:50%;bottom:calc(var(--u)*12);transform:translateX(-50%);z-index:12;font:600 calc(var(--u)*10.5) Inter,sans-serif;letter-spacing:.14em;color:rgba(20,22,26,.45);pointer-events:none;white-space:nowrap}
+
+  /* head-locked AR HUD */
+  #hud{position:absolute;inset:0;z-index:10;pointer-events:none;transition:opacity .35s}
+  body.off #hud{opacity:0}
+  .z{transition:opacity .3s,transform .3s}.z.hide{opacity:0;transform:translateY(calc(var(--u)*-6))}
+  .stripes{display:inline-flex;gap:calc(var(--u)*2.5);transform:skewX(-20deg)}
+  .stripes i{display:block;width:calc(var(--u)*5);height:100%}
+  .stripes i:nth-child(1){background:var(--lb)}.stripes i:nth-child(2){background:var(--db)}.stripes i:nth-child(3){background:var(--rd)}
+  .pan{background:linear-gradient(180deg,rgba(14,16,20,.86),rgba(14,16,20,.72));box-shadow:0 calc(var(--u)*4) calc(var(--u)*18) rgba(0,0,0,.18)}
+  #zB{position:absolute;left:calc(var(--u)*22);top:calc(var(--u)*36)}
+  #zB .badge{display:flex;align-items:center;gap:calc(var(--u)*8);height:calc(var(--u)*22);padding:0 calc(var(--u)*12) 0 calc(var(--u)*10);width:max-content;font:600 calc(var(--u)*17) Inter,sans-serif;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+  #zB .badge .stripes{height:calc(var(--u)*12)}
+  #zB .lap{margin-top:calc(var(--u)*8);padding:calc(var(--u)*8) calc(var(--u)*18) calc(var(--u)*8) calc(var(--u)*12);display:grid;grid-template-columns:auto auto 1fr;column-gap:calc(var(--u)*10);align-items:center;clip-path:polygon(calc(var(--u)*10) 0,100% 0,100% calc(100% - calc(var(--u)*10)),calc(100% - calc(var(--u)*10)) 100%,0 100%,0 calc(var(--u)*10))}
+  #zB .lap .stripes{height:calc(var(--u)*24);align-self:center}
+  #zB .lap b{font:italic 800 calc(var(--u)*25) Inter,sans-serif;letter-spacing:-.01em}
+  #zB .lap .t{font:italic 700 calc(var(--u)*31) Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;min-width:calc(var(--u)*130)}
+  #zB .lap .last{grid-column:2 / 4;font:500 calc(var(--u)*15) Inter,sans-serif;color:#C7CBD1;letter-spacing:.04em}
+  #zB .lap .last span{margin-left:calc(var(--u)*10);font-variant-numeric:tabular-nums}
+  #zC{position:absolute;left:calc(var(--u)*44);top:calc(var(--u)*147);width:calc(var(--u)*214);padding:calc(var(--u)*3) 0;clip-path:polygon(0 0,100% 0,100% calc(100% - calc(var(--u)*10)),calc(100% - calc(var(--u)*10)) 100%,0 100%)}
+  #zC .row{display:grid;grid-template-columns:calc(var(--u)*36) 1fr auto;align-items:center;height:calc(var(--u)*31);padding:0 calc(var(--u)*12);font:600 calc(var(--u)*13.5) Inter,sans-serif;letter-spacing:.02em;border-bottom:1px solid rgba(255,255,255,.12)}
+  #zC .row:last-child{border-bottom:0}
+  #zC .row span:last-child{font-variant-numeric:tabular-nums}
+  #zC .row.now{background:var(--cy);color:#0B1218;margin:calc(var(--u)*1) calc(var(--u)*2)}
+  #zE{position:absolute;left:50%;top:calc(var(--u)*41);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u)*14);height:calc(var(--u)*30);padding:0 calc(var(--u)*30) 0 calc(var(--u)*24);border:1px solid rgba(255,255,255,.28);clip-path:polygon(calc(var(--u)*10) 0,100% 0,100% calc(100% - calc(var(--u)*10)),calc(100% - calc(var(--u)*10)) 100%,0 100%,0 calc(var(--u)*10));font:500 calc(var(--u)*16) Inter,sans-serif;letter-spacing:.04em;white-space:nowrap}
+  #zE .stripes{height:calc(var(--u)*16)}
+  #zE.alert{background:linear-gradient(180deg,rgba(120,14,20,.9),rgba(80,10,14,.82))}
+  #zD{position:absolute;right:calc(var(--u)*28);top:calc(var(--u)*36);width:calc(var(--u)*176)}
+  #zD svg{width:100%;height:auto;filter:drop-shadow(0 0 calc(var(--u)*3) rgba(0,0,0,.55)) drop-shadow(0 calc(var(--u)*2) calc(var(--u)*6) rgba(0,0,0,.25))}
+  #zDp{position:absolute;right:calc(var(--u)*24);top:calc(var(--u)*148);padding:calc(var(--u)*4) calc(var(--u)*10);font:600 calc(var(--u)*13) Inter,sans-serif;letter-spacing:.05em;white-space:nowrap}
+  #zDp span{font-variant-numeric:tabular-nums}
+
+  /* app */
+  #side{flex:none;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .phone{width:300px;height:650px;border-radius:44px;background:#111;box-shadow:0 0 0 2px #333,0 30px 60px rgba(0,0,0,.5);padding:9px}
+  .phone .scr{width:282px;height:632px;border-radius:36px;overflow:hidden;position:relative;background:#EDEDEB}
+  .phone iframe{width:393px;height:852px;border:0;transform:scale(.7176);transform-origin:0 0;position:absolute;left:0;top:0}
+  .cap{font:500 12px Inter,sans-serif;letter-spacing:.12em;color:#8A8D91;text-transform:uppercase;text-align:center}
+  .cap b{display:block;font:500 15px 'Noto Sans KR',sans-serif;letter-spacing:0;color:#EDEDEB;text-transform:none;margin-top:4px}
+  #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:600 12px Inter,sans-serif;letter-spacing:.16em;color:#9A9DA3;z-index:20}
+  @media (max-width:900px){#side{display:none}}
+</style>
+</head>
+<body>
+<button id="glassBtn" class="on" aria-pressed="true"><span>AR Glass</span><span class="st">ON</span><span class="sw"></span></button>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div id="zB" class="z">
+        <div class="badge pan"><span class="stripes"><i></i><i></i><i></i></span>M4</div>
+        <div class="lap pan"><span class="stripes"><i></i><i></i><i></i></span><b>LAP</b><span class="t" id="lapT">1:12.43</span><div class="last">LAST<span id="lastT">1:13.05</span></div></div>
+      </div>
+      <div id="zC" class="z pan">
+        <div class="row"><span>P1</span><span>CLASS LEADER</span><span>−0.71</span></div>
+        <div class="row"><span>P2</span><span>MY BEST</span><span>−0.32</span></div>
+        <div class="row now"><span>P3</span><span>NOW</span><span id="nowD"></span></div>
+        <div class="row"><span>P4</span><span>LAST LAP</span><span>+0.18</span></div>
+      </div>
+      <div id="zE" class="pan"><span class="stripes"><i></i><i></i><i></i></span><span id="engT">ENGINEER · T7 BRAKE 10M LATER</span><span class="stripes"><i></i><i></i><i></i></span></div>
+      <div id="zD" class="z"><svg viewBox="0 0 176 84"><path id="mapPath" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle id="mapDot" r="5" fill="#4FD6F2" stroke="#0B1218" stroke-width="1.5"/><text id="mapSec" font-family="Inter" font-weight="700" font-size="13" fill="#fff" stroke="#0B1218" stroke-width="3" paint-order="stroke">S2</text></svg></div>
+      <div id="zDp" class="z pan">TYRE <span id="tyre">92</span>°C · OIL <span id="oil">118</span>°C</div>
+    </div>
+    <button class="look" id="lkL" aria-label="왼쪽 보기"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#16171A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="look" id="lkR" aria-label="오른쪽 보기"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#16171A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div id="hint">화살표를 누르고 있으면 고개를 돌립니다 · 떼면 정면</div>
+    <div id="load">LOADING</div>
+  </div>
+  <div id="side">
+    <div class="cap">XREAL M App<b>화면 구성 · 서킷</b></div>
+    <div class="phone"><div class="scr"><iframe id="app" title="XREAL M 앱 화면 구성"></iframe></div></div>
+    <div class="cap" style="max-width:300px">앱에서 UI를 켜고 끄면<b>글라스 화면에 바로 반영됩니다</b></div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"../ar-glass/lib/three.module.min.js","three/addons/":"../ar-glass/lib/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+/* ============================================================
+   CONFIG
+   ============================================================ */
+const APP_URL = '../index.html?rec=1&s=E';
+const Q = new URLSearchParams(location.search);
+const LIFT = 0.09;                               // 시트를 살짝 높여 노면 가이드가 대시보드에 덜 가리게
+const EYE_H = 1.02 + LIFT, CAR_SCALE = 0.753, GROUND = -EYE_H;
+const YAW_MAX = 72, LOOK_SPEED = 70, BASE_PITCH = -7.5;
+const EYE_IN_MODEL = new THREE.Vector3(-0.55, 0.86, -0.85);
+const NEIGHBOR_GAP = 4.3;                       // 시뮬레이터 룸 옆 칸 간격 (m)
+const NEIGHBORS = [
+  {side: -1, model: 'M4 Competition', bay: 'BAY 03'},
+  {side: +1, model: 'M4 Coupé', bay: 'BAY 05'}
+];
+const PERIOD = 8;                               // 가상 주행 한 구간 (s) — 가속 → 브레이킹 → 반복
+const SPEED_V = 4.6;                            // 가상 노면이 흐르는 속도 (m/s, 화면 감)
+
+/* ============================================================
+   RENDERER · SCENE — 화이트 룸
+   ============================================================ */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('cv'), antialias: true, preserveDrawingBuffer: !!Q.get('shot')});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const WHITE = new THREE.Color(0xf4f5f7);
+scene.background = WHITE; scene.fog = new THREE.Fog(WHITE, 26, 120);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8dade, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-4, 10, -6); scene.add(key);
+
+const camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.05, 400);
+const head = new THREE.Object3D(); head.add(camera); scene.add(head);
+
+// 바닥: 흰 바닥 + 아주 옅은 그리드 (공간감)
+(() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const c = cv.getContext('2d'); c.fillStyle = '#eceef1'; c.fillRect(0, 0, 512, 512);
+  c.strokeStyle = 'rgba(160,166,176,.22)'; c.lineWidth = 2; c.strokeRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshBasicMaterial({map: t, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = GROUND; scene.add(floor);
+})();
+const softShadow = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  const g = c.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, 'rgba(30,34,40,.42)'); g.addColorStop(1, 'rgba(30,34,40,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(cv); return t;
+})();
+function addShadow(x, z, w, l){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({map: softShadow, transparent: true, depthWrite: false})); m.rotation.x = -Math.PI / 2; m.position.set(x, GROUND + 0.004, z); scene.add(m); }
+
+/* ============================================================
+   AR GROUPS (world-locked)
+   ============================================================ */
+const AR = {};                       // zone -> {objs, target, cur}
+const zone = k => AR[k] || (AR[k] = {objs: [], target: 1, cur: 1});
+let glassOn = true, glassCur = 1;
+
+// 가상 코스: 오른쪽으로 휘어 들어가는 코너
+const pathX = z => 0.55 + 3.4 * THREE.MathUtils.smoothstep(z, 12, 46) + 0.25 * Math.sin(z / 9);
+const lineMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: {uOff: {value: 0}, uA: {value: 1}},
+  vertexShader: `varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vZ = -w.z; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform float uOff, uA; varying vec2 vUv; varying float vZ;
+    void main(){
+      float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+      float near = smoothstep(3.0, 6.5, vZ), far = 1.0 - smoothstep(30.0, 52.0, vZ);
+      float chev = smoothstep(0.32, 0.5, fract((vZ + uOff) / 2.6 + abs(vUv.x - 0.5) * 0.9));
+      vec3 col = mix(vec3(0.06,0.44,0.72), vec3(0.31,0.84,0.95), chev);
+      gl_FragColor = vec4(col, edge * near * far * (0.55 + 0.35 * chev) * uA);
+    }`
+});
+const raceLine = (() => {
+  const pts = []; for (let z = 2; z <= 60; z += 1) pts.push(new THREE.Vector3(pathX(z), GROUND + 0.03, -z));
+  const curve = new THREE.CatmullRomCurve3(pts), N = 160, W = 1.2, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++){ const p = curve.getPoint(i / N), t = curve.getTangent(i / N), s = new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(W / 2);
+    pos.push(p.x - s.x, p.y, p.z - s.z, p.x + s.x, p.y, p.z + s.z); uv.push(0, i / N, 1, i / N);
+    if (i < N){ const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, lineMat); m.renderOrder = 5; scene.add(m); zone('F').objs.push(m); return m;
+})();
+
+// 브레이킹 보드 — 반투명 유리판 위 BRAKE 숫자
+const brakeCv = document.createElement('canvas'); brakeCv.width = 320; brakeCv.height = 400;
+const brakeTex = new THREE.CanvasTexture(brakeCv); brakeTex.colorSpace = THREE.SRGBColorSpace;
+let lastBrake = -1;
+function drawBrake(n){
+  if (n === lastBrake) return; lastBrake = n;
+  const c = brakeCv.getContext('2d'); c.clearRect(0, 0, 320, 400);
+  const g = c.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, 'rgba(236,244,252,.82)'); g.addColorStop(0.45, 'rgba(210,228,246,.5)'); g.addColorStop(1, 'rgba(210,228,246,.12)');
+  c.fillStyle = g; c.beginPath(); c.moveTo(22, 0); c.lineTo(320, 0); c.lineTo(320, 378); c.lineTo(298, 400); c.lineTo(0, 400); c.lineTo(0, 22); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 5; c.stroke();
+  c.fillStyle = 'rgba(14,18,24,.9)'; c.fillRect(0, 0, 320, 150);
+  c.fillStyle = '#fff'; c.font = '700 54px Inter, sans-serif'; c.fillText('BRAKE', 26, 64);
+  c.font = 'italic 800 82px Inter, sans-serif'; c.fillStyle = n <= 30 ? '#FF4A55' : '#fff'; c.fillText(String(n), 24, 140);
+  brakeTex.needsUpdate = true;
+}
+drawBrake(100);
+const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.75), new THREE.MeshBasicMaterial({map: brakeTex, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide}));
+board.renderOrder = 6; scene.add(board); zone('F').objs.push(board);
+// 보드 아래 기둥(빛 기둥)
+const pole = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6), new THREE.ShaderMaterial({transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: {uA: {value: 1}},
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);} `,
+  fragmentShader: `uniform float uA; varying vec2 vUv; void main(){ gl_FragColor = vec4(0.82,0.9,0.98, (0.05 + 0.35 * vUv.y) * uA); }`}));
+pole.renderOrder = 6; scene.add(pole); zone('F').objs.push(pole);
+// 에이펙스 점
+const apexCv = document.createElement('canvas'); apexCv.width = apexCv.height = 128;
+(() => { const c = apexCv.getContext('2d'); const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(79,214,242,1)'); g.addColorStop(0.28, 'rgba(79,214,242,.95)'); g.addColorStop(0.34, 'rgba(255,255,255,.9)'); g.addColorStop(0.42, 'rgba(79,214,242,.35)'); g.addColorStop(1, 'rgba(79,214,242,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); })();
+const apex = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(apexCv), transparent: true, depthWrite: false, toneMapped: false}));
+apex.scale.set(1.2, 1.2, 1); apex.renderOrder = 7; scene.add(apex); zone('F').objs.push(apex);
+
+// 고스트 (같은 BMW 모델, 약한 블루톤)
+const ghost = new THREE.Group(); scene.add(ghost); zone('F').objs.push(ghost);
+const ghostMat = new THREE.MeshPhysicalMaterial({color: 0xcfe4fb, emissive: 0x3a86d6, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.62, depthWrite: false, depthFunc: THREE.LessEqualDepth});
+const ghostDepthMat = new THREE.MeshBasicMaterial({colorWrite: false});
+function tagSprite(draw, w, h, scale){
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false}));
+  s.scale.set(scale, scale * h / w, 1); s.renderOrder = 20; s.userData.cv = cv; s.userData.tex = t; return s;
+}
+function chamfer(c, x, y, w, h, k){ c.beginPath(); c.moveTo(x + k, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - k); c.lineTo(x + w - k, y + h); c.lineTo(x, y + h); c.lineTo(x, y + k); c.closePath(); }
+function stripes(c, x, y, h){ [['#81C4FF', 0], ['#16588E', 9], ['#E7222E', 18]].forEach(([col, dx]) => { c.fillStyle = col; c.beginPath(); c.moveTo(x + dx + h * 0.36, y); c.lineTo(x + dx + h * 0.36 + 6, y); c.lineTo(x + dx + 6, y + h); c.lineTo(x + dx, y + h); c.closePath(); c.fill(); }); }
+const ghostTag = tagSprite((c, w, h) => {
+  c.fillStyle = 'rgba(14,16,20,.86)'; chamfer(c, 4, 4, w - 8, 54, 10); c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.stroke();
+  stripes(c, 16, 18, 26); c.fillStyle = '#fff'; c.font = '600 28px Inter, sans-serif'; c.fillText('MY BEST', 58, 42);
+  c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(w / 2 - 1, 60, 2, h - 60);
+}, 260, 96, 1.4);
+ghostTag.position.set(0, GROUND + 1.95, 0); ghost.add(ghostTag);
+
+// 클러스터 (핸들 정중앙 위, 차량 고정)
+const clCv = document.createElement('canvas'); clCv.width = 900; clCv.height = 300;
+const clTex = new THREE.CanvasTexture(clCv); clTex.colorSpace = THREE.SRGBColorSpace; clTex.anisotropy = 4;
+const cluster = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3 / 3), new THREE.MeshBasicMaterial({map: clTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}));
+(() => { const d = 3.2, el = THREE.MathUtils.degToRad(-9.6); cluster.position.set(0, Math.sin(el) * d, -Math.cos(el) * d); cluster.lookAt(0, 0, 0); cluster.rotateX(THREE.MathUtils.degToRad(0)); })();
+cluster.renderOrder = 30; scene.add(cluster);
+let clusterMode = 'shift';
+function drawCluster(D){
+  const c = clCv.getContext('2d'), w = 900, h = 300; c.clearRect(0, 0, w, h);
+  const shadowTxt = (s, x, y, font, col, align = 'left') => { c.font = font; c.textAlign = align; c.lineWidth = 10; c.strokeStyle = 'rgba(10,12,16,.55)'; c.lineJoin = 'round'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
+  if (clusterMode === 'dial'){
+    c.fillStyle = 'rgba(14,16,20,.5)'; chamfer(c, 90, 6, 720, 290, 22); c.fill();
+    const ring = (x, y, r, v, col, val, lab) => {
+      c.lineWidth = 14; c.strokeStyle = 'rgba(14,16,20,.55)'; c.beginPath(); c.arc(x, y, r, 0.75 * Math.PI, 2.25 * Math.PI); c.stroke();
+      c.lineWidth = 9; c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(x, y, r, 0.75 * Math.PI, 2.25 * Math.PI); c.stroke();
+      c.strokeStyle = col; c.beginPath(); c.arc(x, y, r, 0.75 * Math.PI, (0.75 + 1.5 * v) * Math.PI); c.stroke();
+      shadowTxt(val, x, y + r * 0.22, `italic 800 ${r * 0.62}px Inter, sans-serif`, '#fff', 'center');
+      shadowTxt(lab, x, y + r * 0.62, `600 ${Math.max(20, r * 0.22)}px Inter, sans-serif`, '#E6EAF0', 'center');
+    };
+    ring(190, 168, 78, D.rpm / 8000, '#F5D547', (D.rpm / 1000).toFixed(1), 'RPM');
+    ring(450, 150, 118, D.speed / 280, '#fff', String(Math.round(D.speed)), 'km/h');
+    ring(710, 168, 78, D.throttle, '#4FD6F2', Math.round(D.throttle * 100) + '%', 'THR');
+    shadowTxt(String(D.gear), 450, 28 + 4, 'italic 800 34px Inter, sans-serif', '#81C4FF', 'center');
+    return;
+  }
+  c.fillStyle = 'rgba(14,16,20,.55)'; chamfer(c, 170, 34, 560, 250, 22); c.fill();
+  shadowTxt(String(Math.round(D.speed)), 410, 170, 'italic 800 150px Inter, sans-serif', '#fff', 'right');
+  shadowTxt('km/h', 420, 168, 'italic 600 44px Inter, sans-serif', '#fff');
+  c.save(); c.translate(590, 62); c.rotate(0.22); c.fillStyle = 'rgba(10,12,16,.45)'; c.fillRect(-3, -3, 9, 124); c.fillStyle = '#fff'; c.fillRect(0, 0, 3, 118); c.restore();
+  shadowTxt(String(D.gear), 650, 170, 'italic 800 150px Inter, sans-serif', '#fff');
+  const n = 13, lit = Math.round(THREE.MathUtils.clamp((D.rpm - 3800) / (7300 - 3800), 0, 1) * n), flash = D.rpm > 7150 && (performance.now() / 70 | 0) % 2;
+  const cols = ['#2ECC52', '#2ECC52', '#2ECC52', '#2ECC52', '#2ECC52', '#7FD13B', '#C7D82F', '#F2C230', '#F5A623', '#F27A27', '#EE4B2B', '#E7222E', '#E7222E'];
+  for (let i = 0; i < n; i++){
+    const x = w / 2 + (i - (n - 1) / 2) * 52, on = flash || i < lit;
+    c.fillStyle = 'rgba(10,12,16,.35)'; c.beginPath(); c.arc(x, 246, 19, 0, 7); c.fill();
+    c.fillStyle = on ? (flash ? '#81C4FF' : cols[i]) : 'rgba(255,255,255,.28)'; if (on){ c.shadowColor = c.fillStyle; c.shadowBlur = 16; }
+    c.beginPath(); c.arc(x, 246, 15, 0, 7); c.fill(); c.shadowBlur = 0;
+  }
+}
+
+const AR_LAYER = 1, GHOST_DEPTH = 2;
+function throughGlass(obj, keepDepth){
+  obj.traverse(o => { o.layers.set(AR_LAYER); const m = o.material; if (!m) return;
+    if (!keepDepth) m.depthTest = false; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.EqualStencilFunc;
+    m.stencilFail = m.stencilZFail = m.stencilZPass = THREE.KeepStencilOp; });
+}
+
+/* ============================================================
+   CARS: 내 차 (실내) + 고스트 + 양 옆 시뮬레이터 칸의 같은 모델
+   ============================================================ */
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const loadGLB = url => new Promise((res, rej) => loader.load(url, g => res(g.scene), undefined, rej));
+function prepCar(m, mode){
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3());
+    if (s.y > 2.5 || s.x > 6 || s.z > 7){ o.visible = false; return; }   // 모델에 섞인 바닥·배경 메쉬 제외
+    if (mode === 'ghost'){ o.material = ghostMat; o.renderOrder = 7; return; }
+    const n = (o.material.name || '').toLowerCase();
+    if ((o.material.transmission > 0) || n === 'palettematerial004' || (/window|glass/.test(n) && !/hl_|bulb|drl|red_glass/.test(n))){
+      o.material = new THREE.MeshPhysicalMaterial({color: 0x9fb4c4, transparent: true, opacity: mode === 'own' ? 0.05 : 0.35, roughness: 0.05, metalness: 0, depthWrite: false, envMapIntensity: 1});
+      o.renderOrder = 2;
+      if (mode === 'own'){ const m = o.material; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }
+    } else o.material.envMapIntensity = 0.8;
+  });
+  m.rotation.y = Math.PI; m.scale.setScalar(CAR_SCALE);
+}
+function visibleBox(m){ m.updateMatrixWorld(true); const b = new THREE.Box3(); m.traverse(o => { if (o.isMesh && o.visible) b.expandByObject(o); }); return b; }
+const cards = [];
+function carCard(info){
+  return tagSprite((c, w, h) => {
+    c.fillStyle = 'rgba(14,16,20,.88)'; chamfer(c, 4, 4, w - 8, h - 8, 16); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.stroke();
+    c.textAlign = 'left'; c.fillStyle = '#9AA3AE'; c.font = '600 18px Inter, sans-serif'; c.fillText(info.bay + ' · SIMULATOR', 30, 36);
+    stripes(c, 26, 48, 28);
+    c.fillStyle = '#fff'; c.font = 'italic 800 38px Inter, sans-serif'; c.fillText(info.model, 70, 76);
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(26, 96, w - 52, 2);
+    const row = (y, k, v, s) => { c.fillStyle = '#9AA3AE'; c.font = '600 22px Inter, sans-serif'; c.fillText(k, 30, y);
+      c.fillStyle = '#fff'; c.font = 'italic 700 34px Inter, sans-serif'; c.fillText(v, 190, y + 2);
+      c.fillStyle = '#4FD6F2'; c.font = '600 22px "Noto Sans KR", Inter, sans-serif'; c.textAlign = 'right'; c.fillText(s, w - 30, y); c.textAlign = 'left'; };
+    row(142, 'SPEED', '0 km/h', '정지 상태'); row(192, 'LAP', '--:--.---', '기록 없음');
+  }, 560, 224, 1.25);
+}
+let ready = false;
+Promise.all([loadGLB("../ar-glass/assets/m4.glb"), loadGLB("../ar-glass/assets/ghost.glb")]).then(([car, g]) => {
+  const eye = EYE_IN_MODEL.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiplyScalar(CAR_SCALE).negate(); eye.y -= LIFT;
+  const neighbor = car.clone(true);
+  prepCar(car, 'own'); car.position.copy(eye); scene.add(car);
+  const ob = visibleBox(car), oc = ob.getCenter(new THREE.Vector3()), os = ob.getSize(new THREE.Vector3());
+  addShadow(oc.x, oc.z, os.x * 1.25, os.z * 1.1);
+  prepCar(neighbor, 'other');
+  NEIGHBORS.forEach((nb, i) => {
+    const m = i ? neighbor.clone(true) : neighbor; m.position.copy(eye).add(new THREE.Vector3(nb.side * NEIGHBOR_GAP, 0, 0)); scene.add(m);
+    addShadow(oc.x + nb.side * NEIGHBOR_GAP, oc.z, os.x * 1.25, os.z * 1.1);
+    const card = carCard(nb); card.position.set(oc.x + nb.side * NEIGHBOR_GAP * 0.82, -0.02, oc.z - 1.2); scene.add(card); zone('GH').objs.push(card); cards.push(card);
+  });
+  prepCar(g, 'ghost');
+  const ge = new THREE.Vector3(-1.05, -0.5, -0.34).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiplyScalar(CAR_SCALE);
+  g.position.set(-ge.x, GROUND - ge.y, -ge.z); ghost.add(g);
+  [raceLine, board, pole, apex, ghostTag, ...cards].forEach(o => throughGlass(o));
+  cluster.layers.set(AR_LAYER);   // 클러스터는 창과 상관없이 핸들 위에, 맨 위에
+  throughGlass(g, true); g.traverse(o => { if (o.isMesh) o.layers.enable(GHOST_DEPTH); });
+  document.getElementById('load').remove(); ready = true;
+}).catch(e => { document.getElementById('load').textContent = 'MODEL LOAD ERROR'; console.error(e); window.err = String(e); });
+
+/* ============================================================
+   HEAD-LOCKED HUD (DOM) — 시점을 따라오는 UI
+   ============================================================ */
+const TRACK = [[0.757,0.046],[0.728,0.053],[0.697,0.053],[0.668,0.059],[0.641,0.074],[0.613,0.086],[0.585,0.099],[0.557,0.112],[0.53,0.129],[0.505,0.151],[0.479,0.171],[0.452,0.191],[0.427,0.212],[0.402,0.238],[0.377,0.263],[0.352,0.289],[0.333,0.33],[0.322,0.378],[0.308,0.423],[0.286,0.454],[0.258,0.467],[0.23,0.477],[0.201,0.487],[0.173,0.496],[0.147,0.517],[0.123,0.543],[0.105,0.585],[0.091,0.63],[0.08,0.678],[0.071,0.727],[0.062,0.775],[0.058,0.828],[0.054,0.882],[0.071,0.925],[0.093,0.961],[0.123,0.967],[0.153,0.967],[0.184,0.967],[0.215,0.967],[0.246,0.967],[0.276,0.967],[0.307,0.967],[0.338,0.967],[0.368,0.967],[0.399,0.967],[0.43,0.967],[0.46,0.967],[0.491,0.967],[0.522,0.967],[0.553,0.967],[0.583,0.967],[0.614,0.967],[0.645,0.967],[0.675,0.967],[0.702,0.956],[0.714,0.91],[0.727,0.864],[0.741,0.819],[0.755,0.774],[0.768,0.728],[0.783,0.683],[0.795,0.636],[0.808,0.59],[0.82,0.544],[0.834,0.499],[0.848,0.453],[0.86,0.406],[0.876,0.363],[0.898,0.324],[0.912,0.278],[0.924,0.232],[0.937,0.186],[0.949,0.139],[0.957,0.089],[0.944,0.05],[0.914,0.046],[0.884,0.046],[0.853,0.046],[0.822,0.046],[0.792,0.046]];
+const mp = ([x, y]) => [8 + x * 160, 6 + y * 72];
+document.getElementById('mapPath').setAttribute('d', 'M' + TRACK.map(p => mp(p).map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z');
+const $ = id => document.getElementById(id);
+const els = {B: $('zB'), C: $('zC'), D: $('zD'), Dp: $('zDp')};
+const fmt = s => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + r.toFixed(2).padStart(5, '0'); };
+function resize(){
+  const r = stage.getBoundingClientRect(); stage.style.setProperty('--u', (r.width / 1180) + 'px');
+  renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+/* ============================================================
+   APP LINK + GLASS TOGGLE
+   ============================================================ */
+function readCfg(){
+  let S = {}; try { S = JSON.parse(localStorage.getItem('xrealM') || '{}'); } catch (e) {}
+  const z = Object.assign({B: true, C: true, D: true, Dp: true, F: true, GH: true}, S.zones || {});
+  for (const k in els) els[k].classList.toggle('hide', !z[k]);
+  zone('F').target = z.F ? 1 : 0; zone('GH').target = z.GH ? 1 : 0;
+  clusterMode = S.cluster === 'dial' ? 'dial' : 'shift';
+}
+readCfg();
+addEventListener('storage', e => { if (e.key === 'xrealM') readCfg(); });
+setInterval(readCfg, 700);
+if (!Q.get('shot')) $('app').src = APP_URL;
+const gb = $('glassBtn');
+function setGlass(v){ glassOn = v; gb.classList.toggle('on', v); gb.setAttribute('aria-pressed', v); gb.querySelector('.st').textContent = v ? 'ON' : 'OFF'; document.body.classList.toggle('off', !v); }
+gb.onclick = () => setGlass(!glassOn);
+if (Q.get('glass') === '0') setGlass(false);
+
+/* ============================================================
+   HEAD LOOK — 화살표를 누르고 있는 동안만 회전, 떼면 정면
+   ============================================================ */
+let yaw = +(Q.get('yaw') || 0), tYaw = yaw;
+const look = {L: false, R: false};
+function setLook(k, v){ look[k] = v; $(k === 'L' ? 'lkL' : 'lkR').classList.toggle('on', v); }
+[['lkL', 'L'], ['lkR', 'R']].forEach(([id, k]) => {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); setLook(k, true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, () => setLook(k, false)));
+});
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') setLook('L', true); if (e.key === 'ArrowRight') setLook('R', true); });
+addEventListener('keyup', e => { if (e.key === 'ArrowLeft') setLook('L', false); if (e.key === 'ArrowRight') setLook('R', false); });
+addEventListener('blur', () => { setLook('L', false); setLook('R', false); });
+
+/* ============================================================
+   VIRTUAL DRIVE MODEL — 가속 → 브레이킹 반복, 클러스터·HUD 반응
+   ============================================================ */
+const K = {3: 52, 4: 43, 5: 37};
+let rpmS = 5600, lastGear = 4, blip = 0;
+const lapStart = performance.now() / 1000 - 41.2, BEST = 72.43;
+function drive(k, dt){
+  let speed, gear, throttle;
+  if (k < 0.72){ const a = k / 0.72; speed = 148 + 48 * (1 - Math.pow(1 - a, 1.4)); gear = speed < 168 ? 4 : 5; throttle = 1; }
+  else { const b = (k - 0.72) / 0.28; speed = 196 - 78 * (1 - Math.pow(1 - b, 2)); gear = speed > 170 ? 5 : speed > 140 ? 4 : 3; throttle = 0; }
+  if (gear < lastGear) blip = 650; lastGear = gear; blip *= Math.exp(-dt / 0.12);
+  rpmS += (speed * K[gear] + blip - rpmS) * Math.min(1, dt * 14);
+  return {speed, gear, throttle, rpm: rpmS};
+}
+function setOpacity(o, a){
+  o.visible = a > 0.01;
+  o.traverse(x => { const m = x.material; if (!m) return;
+    if (m.uniforms && m.uniforms.uA) m.uniforms.uA.value = a;
+    else { if (m.userData.baseOp === undefined) m.userData.baseOp = m.opacity; m.opacity = m.userData.baseOp * a; } });
+}
+
+/* ============================================================
+   LOOP
+   ============================================================ */
+const clock = new THREE.Clock();
+let simT = +(Q.get('t') || 0), hudTick = 0;
+function frame(){
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!Q.get('t')) simT += dt;
+  const el = simT % PERIOD, k = el / PERIOD;
+
+  // head
+  const dir = (look.L ? 1 : 0) - (look.R ? 1 : 0);
+  if (dir) tYaw = THREE.MathUtils.clamp(tYaw + dir * LOOK_SPEED * dt, -YAW_MAX, YAW_MAX);
+  else if (!Q.get('yaw')) tYaw += (0 - tYaw) * Math.min(1, dt * 2.2);
+  yaw += (tYaw - yaw) * Math.min(1, dt * 7);
+  head.rotation.set(THREE.MathUtils.degToRad(BASE_PITCH), THREE.MathUtils.degToRad(yaw), 0, 'YXZ');
+
+  // world AR: 브레이킹 포인트는 멀리서 다가오고, 구간이 끝나면 다시 멀리
+  const dBrake = 24 - SPEED_V * el * 0.85;
+  const bz = Math.max(dBrake, 4);
+  board.position.set(pathX(bz + 2) + 3.0, GROUND + 1.85, -(bz + 2)); board.lookAt(0, GROUND + 1.85, 0);
+  pole.position.set(board.position.x, GROUND + 0.8, board.position.z); pole.quaternion.copy(board.quaternion);
+  apex.position.set(pathX(bz + 9) - 0.9, GROUND + 0.25, -(bz + 9));
+  drawBrake(Math.max(0, Math.round(dBrake * 3.4 / 10) * 10));
+  lineMat.uniforms.uOff.value = SPEED_V * simT;
+  const gd = 10 + 1.4 * Math.sin(k * Math.PI) + 0.6 * Math.sin(simT * 0.8);
+  ghost.position.set(pathX(gd) - 0.55, 0, -gd); ghost.rotation.y = -Math.atan2(pathX(gd + 1) - pathX(gd - 1), 2) * 0.8;
+
+  // fades (app zones × glass)
+  glassCur += ((glassOn ? 1 : 0) - glassCur) * Math.min(1, dt * 7);
+  for (const key in AR){ const u = AR[key]; u.cur += (u.target - u.cur) * Math.min(1, dt * 6); u.objs.forEach(o => setOpacity(o, u.cur * glassCur)); }
+  cluster.visible = glassCur > 0.01; cluster.material.opacity = glassCur;
+  if (dBrake < 8){ board.visible = pole.visible = false; }          // 지나간 브레이킹 보드는 사라지고, 다음 구간에 멀리서 다시
+  if (dBrake < 12){ apex.visible = false; }
+
+  // drive → cluster & HUD
+  const D = drive(k, dt); drawCluster(D); clTex.needsUpdate = true;
+  if ((hudTick += dt) > 0.05){ hudTick = 0;
+    const now = performance.now() / 1000, lap = Q.get('t') ? 72.43 : (now - lapStart) % BEST;
+    $('lapT').textContent = fmt(lap);
+    const delta = -0.32 + 0.12 * Math.sin(lap * 0.35) + 0.05 * (k > 0.72 ? 1 : 0);
+    $('nowD').textContent = (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2);
+    $('tyre').textContent = Math.round(90 + 3 * D.throttle + 2 * Math.sin(now * 0.2)); $('oil').textContent = Math.round(117 + 2 * Math.sin(now * 0.13));
+    const brakeM = Math.max(0, Math.round(dBrake * 3.4));
+    const msg = brakeM < 25 ? 'BRAKE · T7 NOW' : brakeM < 70 ? `ENGINEER · T7 BRAKE ${Math.max(5, Math.round((brakeM - 25) / 5) * 5)}M LATER` : k < 0.3 ? 'ENGINEER · PUSH · S2 GREEN' : 'ENGINEER · GAP TO BEST −0.32';
+    $('engT').textContent = Q.get('t') ? 'ENGINEER · T7 BRAKE 10M LATER' : msg; $('zE').classList.toggle('alert', !Q.get('t') && brakeM < 25);
+    const f = (lap / BEST) * TRACK.length, i = Math.floor(f) % TRACK.length, j = (i + 1) % TRACK.length, u = f - Math.floor(f);
+    const p = mp([TRACK[i][0] + (TRACK[j][0] - TRACK[i][0]) * u, TRACK[i][1] + (TRACK[j][1] - TRACK[i][1]) * u]);
+    $('mapDot').setAttribute('cx', p[0]); $('mapDot').setAttribute('cy', p[1]);
+    $('mapSec').setAttribute('x', p[0] + 9); $('mapSec').setAttribute('y', p[1] + 20); $('mapSec').textContent = lap < 24 ? 'S1' : lap < 49 ? 'S2' : 'S3';
+  }
+
+  // 1) 실내 · 화이트 룸   2) 깊이를 비우고 AR (내 차 유리를 통해서만, 고스트는 바깥 면만 보이게)
+  renderer.autoClear = true; camera.layers.set(0); renderer.render(scene, camera);
+  renderer.autoClear = false; renderer.clearDepth(); scene.background = null;
+  camera.layers.set(GHOST_DEPTH); scene.overrideMaterial = ghostDepthMat; if (ghost.visible) renderer.render(scene, camera); scene.overrideMaterial = null;
+  camera.layers.set(AR_LAYER); renderer.render(scene, camera);
+  renderer.autoClear = true; camera.layers.set(0); scene.background = WHITE;
+  if (ready && Q.get('shot')) window.done = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
