@@ -64,10 +64,6 @@
     <div id="hud"><div id="hudbox">
       <img data-k="FRAME" src="hud/FRAME.svg" alt="">
       <img data-k="GH" src="hud/GH.svg" alt="">
-      <img data-k="B" src="hud/B.svg" alt="">
-      <img data-k="C" src="hud/C.svg" alt="">
-      <img data-k="D" src="hud/D.svg" alt="">
-      <img data-k="Dp" src="hud/Dp.svg" alt="">
       <img data-k="E" src="hud/E.svg" alt="">
       <img data-k="A_shift" src="hud/A_shift.svg" alt="">
       <img data-k="A_dial" src="hud/A_dial.svg" alt="">
@@ -97,7 +93,7 @@ await Promise.race([Promise.all(['600 40px Outfit','700 150px Outfit','600 20px 
 /* ============================================================
    CONFIG
    ============================================================ */
-const APP_URL = 'app/index.html?rec=1&s=D';
+const APP_URL = '../app-v3/index.html?rec=1&s=D';
 const Q = new URLSearchParams(location.search);
 const CLAY = !!Q.get('clay');                    // 앱 미리보기용 화이트 클레이 배경 렌더 (?clay=1&shot=1)
 if (CLAY) document.body.classList.add('clay', 'off');
@@ -286,6 +282,39 @@ function drawCluster(D){
 }
 
 const AR_LAYER = 1, GHOST_DEPTH = 2;
+
+/* ============================================================
+   CAR-LOCKED PANELS — 랩타임 · 타이밍 타워 · 트랙맵 · 차량 상태
+   시야를 따라오지 않고 차(대시보드 위 허공)에 고정. 정면(yaw 0)에서
+   Figma 곡면 HUD와 정확히 같은 자리에 보이도록 화면 좌표 → 3D 판으로 역투영.
+   ============================================================ */
+const HUD_W = 1827, HUD_H = 1076, PANEL_D = 2.4;
+const PANELS = {                 // [x0, y0, x1, y1] — 1827×1076 기준 잘라낼 영역 (글로우 여유 포함)
+  B: [300, 530, 800, 830], C: [300, 530, 800, 830],
+  D: [1090, 528, 1545, 822], Dp: [1436, 640, 1792, 878]
+};
+const carHud = new THREE.Object3D();            // 머리 위치 · 기본 피치만 따르고 yaw는 따르지 않음
+carHud.rotation.set(THREE.MathUtils.degToRad(BASE_PITCH), 0, 0, 'YXZ'); scene.add(carHud);
+function hudToLocal(px, py){
+  // 1827×1076 HUD 박스는 무대 너비에 맞춰 세로 가운데 정렬 (#hudbox)
+  const aspect = 16 / 9, hudHinStage = (HUD_H / HUD_W) * aspect;   // 무대 높이 대비 HUD 높이
+  const nx = px / HUD_W * 2 - 1;
+  const sy = py / HUD_H * hudHinStage - (hudHinStage - 1) / 2;     // 0..1 (무대 기준)
+  const ny = 1 - 2 * sy;
+  const t = Math.tan(THREE.MathUtils.degToRad(54 / 2));
+  return [nx * t * aspect * PANEL_D, ny * t * PANEL_D];
+}
+function makePanel(k, [x0, y0, x1, y1]){
+  const SC = 2, cv = document.createElement('canvas'); cv.width = (x1 - x0) * SC; cv.height = (y1 - y0) * SC;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const img = new Image(); img.onload = () => { cv.getContext('2d').drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, cv.width, cv.height); tex.needsUpdate = true; };
+  img.src = `hud/${k}.svg`;
+  const [ax, ay] = hudToLocal(x0, y0), [bx, by] = hudToLocal(x1, y1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(bx - ax, ay - by), new THREE.MeshBasicMaterial({map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}));
+  m.position.set((ax + bx) / 2, (ay + by) / 2, -PANEL_D); m.renderOrder = 40 + Object.keys(PANELS).indexOf(k);
+  m.layers.set(AR_LAYER); carHud.add(m); zone(k).objs.push(m); return m;
+}
+Object.entries(PANELS).forEach(([k, r]) => makePanel(k, r));
 function throughGlass(obj, keepDepth){
   obj.traverse(o => { o.layers.set(AR_LAYER); const m = o.material; if (!m) return;
     m.depthTest = true; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.EqualStencilFunc;
@@ -373,14 +402,15 @@ new ResizeObserver(resize).observe(stage); resize();
 /* ============================================================
    APP LINK + GLASS TOGGLE
    ============================================================ */
-const CFG_KEY = 'xrealM2';                      // app/ (app-v2 기반) 과 같은 저장 키
+const CFG_KEY = 'xrealM3';                      // app-v3 과 같은 저장 키
 function readCfg(){
   let S = {}; try { S = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) {}
   const z = Object.assign({B: true, C: true, D: true, Dp: true, F: true, GH: true}, S.zones || {});
   const cl = S.cluster === 'dial' ? 'dial' : 'shift';
-  const vis = {FRAME: true, E: true, GEAR: true, A_shift: cl === 'shift', A_dial: cl === 'dial', B: z.B, C: z.C, D: z.D, Dp: z.Dp, GH: z.GH};
+  const vis = {FRAME: true, E: true, GEAR: true, A_shift: cl === 'shift', A_dial: cl === 'dial', GH: z.GH};
   for (const k in LAYERS) LAYERS[k].classList.toggle('hide', !vis[k]);
   zone('F').target = z.F ? 1 : 0; zone('GH').target = z.GH ? 1 : 0;
+  ['B', 'C', 'D', 'Dp'].forEach(k => zone(k).target = z[k] ? 1 : 0);   // 차 고정 패널
 }
 readCfg();
 addEventListener('storage', e => { if (e.key === CFG_KEY) readCfg(); });
